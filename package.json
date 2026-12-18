@@ -1,0 +1,68 @@
+{
+  "name": "service-usage-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
+    "build": "npm run build --workspace client && npm run build --workspace server",
+    "start": "npm run build && node dist/server/index.js",
+    "lint": "npm run lint:frontend && npm run lint:backend && npm run lint:config",
+    "lint:config": "eslint vitest.config.ts",
+    "lint:frontend": "eslint client",
+    "lint:backend": "eslint server",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspace client && npm run typecheck --workspace server",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:frontend": "vitest run --project frontend",
+    "test:backend": "vitest run --project backend",
+    "test:watch": "vitest",
+    "prepare": "husky"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{json,md,css,yml,yaml,mjs}": "prettier --write"
+  },
+  "devDependencies": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "@vitejs/plugin-react": "4.7.0",
+    "vitest": "4.1.12",
+    "supertest": "7.1.4",
+    "@types/supertest": "6.0.3",
+    "@types/node": "22.15.30",
+    "@types/express": "5.0.3",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "@testing-library/react": "16.3.0",
+    "@testing-library/jest-dom": "6.6.3",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.1",
+    "jsdom": "26.1.0",
+    "tsx": "4.20.3",
+    "concurrently": "9.2.0",
+    "eslint": "9.39.5",
+    "@eslint/js": "9.39.5",
+    "typescript-eslint": "8.76.0",
+    "eslint-plugin-import": "2.32.0",
+    "eslint-config-prettier": "10.1.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "globals": "16.3.0",
+    "prettier": "3.6.2",
+    "husky": "9.1.7",
+    "lint-staged": "16.1.2"
+  }
+}
