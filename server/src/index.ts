@@ -24,6 +24,11 @@ if (serveClient) {
   app.use(express.static(fileURLToPath(new URL('../client/', import.meta.url))));
 }
 
-app.listen(port, host, () => {
+app.listen(port, host, (error) => {
+  if (error) {
+    console.error(`Unable to listen on ${host} port ${port}: ${error.message}`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`Server listening on ${host} port ${port}`);
 });
