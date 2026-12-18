@@ -60,7 +60,7 @@ function RequestsChart({ days }: { days: DailyUsage[] }) {
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={days}
-            margin={{ top: 12, right: 16, bottom: 0, left: 0 }}
+            margin={{ top: 12, right: 24, bottom: 0, left: 0 }}
             title="Requests by date"
             accessibilityLayer
           >

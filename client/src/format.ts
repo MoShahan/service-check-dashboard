@@ -9,7 +9,16 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
 export const count = (value: number | null) => (value === null ? 'N/A' : number.format(value));
 export const cost = (value: number | null) => (value === null ? 'N/A' : usd.format(value));
 export const percent = (value: number | null) => (value === null ? 'N/A' : `${value.toFixed(2)}%`);
-export const change = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(2)} pp`;
+
+export function percentagePoints(value: number) {
+  const rounded = value.toFixed(2);
+  return rounded === '-0.00' ? '0.00' : rounded;
+}
+
+export function change(value: number) {
+  const points = percentagePoints(value);
+  return `${Number(points) > 0 ? '+' : ''}${points} pp`;
+}
 
 export function dateLabel(date: string) {
   return shortDate.format(new Date(date));

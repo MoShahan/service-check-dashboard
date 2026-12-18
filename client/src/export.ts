@@ -1,3 +1,5 @@
+import { percentagePoints } from './format';
+
 import type { ServiceRow } from './dashboard';
 
 export function exportServices(rows: ServiceRow[], from: string, to: string) {
@@ -14,7 +16,7 @@ export function exportServices(rows: ServiceRow[], from: string, to: string) {
       metrics?.totalErrors,
       metrics?.errorRatePercent?.toFixed(2),
       metrics?.recordedCostUsd.toFixed(2),
-      comparison.status === 'compared' ? comparison.changePercentagePoints.toFixed(2) : '',
+      comparison.status === 'compared' ? percentagePoints(comparison.changePercentagePoints) : '',
       coverage.observedDays,
       coverage.expectedDays,
     ].join(',');
