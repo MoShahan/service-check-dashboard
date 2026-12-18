@@ -91,7 +91,9 @@ For optional Vercel previews, set `VITE_API_BASE_URL` for the Preview environmen
 | `npm run format:check`                           | Check formatting                    |
 | `npm run build`                                  | Build the client and server         |
 
-Husky runs lint-staged on pre-commit. Staged TypeScript files are formatted and linted. GitHub Actions runs separate quality jobs in `.github/workflows/quality.yml`.
+Husky runs lint-staged on pre-commit. Staged TypeScript files are formatted and linted. GitHub Actions runs separate quality jobs in [.github/workflows/quality.yml](./.github/workflows/quality.yml).
+
+The production build job starts the compiled server twice to exercise the combined dashboard and the API-only configuration used on Render. It checks all three endpoints, frontend access, CORS and whether the source file stays private. It also checks that starting another server on an occupied port fails.
 
 ## Project structure
 
