@@ -19,4 +19,4 @@ Start with [App.tsx](../../../client/src/App.tsx), [styles.css](../../../client/
 
 Use one filter state across all views. Cancel or ignore stale requests if filters change rapidly. Keep loading, network failure with retry, no matches and insufficient insight coverage distinct.
 
-Check the feature at phone and desktop widths, with a keyboard and with reduced motion. Confirm visible focus, accessible names, readable chart labels and a reset path from empty results. Test behavior with React Testing Library in `client/tests/`.
+Design for phone and desktop widths, keyboard use and reduced motion. Include visible focus, accessible names, readable chart labels and a reset path from empty results. Write interaction tests in `client/tests/`. Run tests or browser checks only when requested.

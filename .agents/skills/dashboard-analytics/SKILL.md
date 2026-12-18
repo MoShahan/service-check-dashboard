@@ -14,7 +14,7 @@ Use the accepted `UsageRecord` values from [the loader](../../../server/src/data
 - Group by calendar date without shifting time zones. Distinguish an observed zero from missing traffic. Flag partial coverage when an aggregate lacks some services.
 - Show daily `p95_ms` for an individual source series. A global percentile cannot be reconstructed by averaging the supplied daily percentiles.
 
-For the unfiltered October data, independently check **44,229,319 requests**, **167,518 errors** and **$16,582.97**. Per-service and daily totals should reconcile with the cards. Keep example totals out of application logic.
+The unfiltered October reference totals are **44,229,319 requests**, **167,518 errors** and **$16,582.97**. Per-service and daily totals should reconcile with the cards. Keep example totals out of application logic. Follow the [ESLint-only default](../../../AGENTS.md#routine-checks) for routine edits.
 
 ## Identify a change worth investigating
 

@@ -22,4 +22,4 @@ When adding data routes, pass the startup dataset into the app or route factory 
 - Use Zod for Express query values. Match exact service options and case-insensitive service-name searches. Validate real calendar dates, include both endpoints and reject reversed ranges.
 - Return 400 for an invalid date or unknown service. A valid search with no matches should produce a successful empty result. Return safe, actionable errors without server paths or stack traces.
 - Use `apiUrl('/dashboard')` or the corresponding endpoint suffix. The helper supplies the API prefix. Encode filters with `URLSearchParams`, omit unset values and pass an abort signal for changing filters.
-- Validate JSON from the network before consuming it. Test a successful response, malformed input, empty results and a failed request. Verify the frontend and backend agree on units, nulls and missing dates.
+- Validate JSON from the network before consuming it. Write cases for a successful response, malformed input, empty results and a failed request. Follow the [ESLint-only default](../../../AGENTS.md#routine-checks) when editing tests.

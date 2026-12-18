@@ -5,7 +5,7 @@ description: Validate or debug the dashboard's read-only usage records, duplicat
 
 # Trace a usage record
 
-Start in [data.ts](../../../server/src/data.ts) and [coverage.ts](../../../server/src/coverage.ts). Run `npm run data:check` from the repository root. Keep `service-usage.json` byte-for-byte unchanged. Reproduce edge cases with small arrays passed to `processUsageData`.
+Start in [data.ts](../../../server/src/data.ts) and [coverage.ts](../../../server/src/coverage.ts). Run `npm run data:check` only when the user requests a data report. Keep `service-usage.json` byte-for-byte unchanged. Use small arrays as fixtures for `processUsageData`.
 
 ## Follow the processing order
 

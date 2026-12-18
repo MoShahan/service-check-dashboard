@@ -20,6 +20,6 @@ For a weighted-rate regression, use one error in ten requests and zero in ninety
 
 ## Run and report
 
-Run `npm run test:backend` or `npm run test:frontend` from the root. Run `npm test` for shared behavior. Use the [quality workflow](../../../.github/workflows/quality.yml) to reproduce CI jobs and the [root scripts](../../../package.json) for lint, type, formatting and build checks.
+Writing tests follows the [ESLint-only default](../../../AGENTS.md#routine-checks). When the user explicitly requests a test run, use `npm run test:backend` or `npm run test:frontend` from the root for the requested workspace, or `npm test` for the full suite.
 
-Use a browser for responsive layout and real cross-origin behavior. If an environment blocks local sockets, report the limitation and rerun the affected checks where available. Keep test failures visible.
+Use a browser when the user requests browser verification. Report failures and any limits on what could be verified.

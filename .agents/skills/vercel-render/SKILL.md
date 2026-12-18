@@ -5,6 +5,8 @@ description: Configure or troubleshoot this dashboard's local Vite proxy, Vercel
 
 # Trace the frontend-to-API connection
 
+Follow the [ESLint-only default](../../../AGENTS.md#routine-checks) for routine edits. Run the build or deployment checks below only when explicitly requested.
+
 Use the repository root for both npm workspace builds. Compare the actual host settings with [vercel.json](../../../vercel.json), [render.yaml](../../../render.yaml) and [.env.example](../../../.env.example). Keep example domains out of live configuration.
 
 ## Follow the failing request
