@@ -13,7 +13,7 @@ Help an operations lead use ten minutes each morning to spot changes in traffic,
 
 - Treat [service-usage.json](./service-usage.json) as immutable input. Never edit, reformat or regenerate it. Use in-memory fixtures for experiments and tests.
 - Keep validation, conflict resolution and metric calculations in `server/src/`. Reuse the accepted records, diagnostics and coverage from the data loader. Keep the raw dataset off the public site.
-- Build the interface in `client/src/` with React, Vite, Recharts and CSS. Use [the API helper](./client/src/api.ts) for requests so the local proxy and hosted API use the same code.
+- Build the interface in `client/src/` with React, Vite, Recharts and Tailwind CSS. Prefer Tailwind utilities and shared theme tokens. Write custom CSS only when Tailwind cannot express the styling. Use [the API helper](./client/src/api.ts) for requests so the local proxy and hosted API use the same code.
 - Use strict TypeScript and ES modules. Validate external data as `unknown`, avoid `any` and unsafe assertions, and keep type-only imports grouped according to [ESLint](./eslint.config.mjs). Use `.js` extensions on relative server imports for NodeNext.
 - Keep Vercel and Render independently buildable. Store deployment values in the hosts' environment settings. Anything under `VITE_` is public.
 
