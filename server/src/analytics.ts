@@ -5,6 +5,10 @@ import { calendarDates } from './coverage.js';
 import type { processUsageData, UsageRecord } from './data.js';
 
 type UsageDataset = Pick<ReturnType<typeof processUsageData>, 'records' | 'coverage'>;
+type Selection = ReturnType<typeof filterUsage>;
+
+const windowDays = 7;
+const thresholdPercentagePoints = 0.5;
 
 const filterSchema = z
   .strictObject({
@@ -61,25 +65,117 @@ export function calculateMetrics(records: readonly UsageRecord[]) {
   };
 }
 
-export function aggregateDaily({ records, dates, services }: ReturnType<typeof filterUsage>) {
+export function aggregateDaily({ records, dates, services }: Selection) {
   const requestsByDate = new Map<string, number>();
-  for (const { date, requests } of records) {
+  // A daily percentile belongs to one service in one region.
+  const singleSeries =
+    services.length === 1 && new Set(records.map((row) => row.region)).size === 1;
+  const latencyByDate = new Map<string, number | null>();
+  for (const { date, requests, p95_ms } of records) {
     requestsByDate.set(date, (requestsByDate.get(date) ?? 0) + requests);
+    if (singleSeries) latencyByDate.set(date, p95_ms);
   }
 
   return dates.map((date) => ({
     date,
     requests: requestsByDate.get(date) ?? null,
+    ...(singleSeries ? { p95Ms: latencyByDate.get(date) ?? null } : {}),
     missingServices: services
       .filter(({ missingDates }) => missingDates.includes(date))
       .map(({ service }) => service),
   }));
 }
 
+function summarizeWindow(records: readonly UsageRecord[], dates: readonly string[]) {
+  const from = dates.at(0);
+  const to = dates.at(-1);
+  if (!from || !to) return null;
+
+  const metrics = calculateMetrics(records.filter((row) => row.date >= from && row.date <= to));
+  if (!metrics || metrics.errorRatePercent === null) return null;
+
+  const { totalRequests, totalErrors, errorRatePercent } = metrics;
+  return { from, to, totalRequests, totalErrors, errorRatePercent };
+}
+
+function compareErrorRates(
+  records: readonly UsageRecord[],
+  dates: readonly string[],
+  missingDates: readonly string[],
+) {
+  if (dates.length < 2 * windowDays) {
+    return { status: 'insufficient-data', reason: 'range-too-short' } as const;
+  }
+
+  const start = dates.slice(0, windowDays);
+  const end = dates.slice(-windowDays);
+  if (missingDates.some((date) => start.includes(date) || end.includes(date))) {
+    return { status: 'insufficient-data', reason: 'incomplete-coverage' } as const;
+  }
+
+  const first = summarizeWindow(records, start);
+  const last = summarizeWindow(records, end);
+  if (!first || !last) {
+    return { status: 'insufficient-data', reason: 'zero-requests' } as const;
+  }
+
+  // Subtract the fractions before division so a rise from 0.2% to 0.7% meets the 0.5 threshold.
+  const difference =
+    last.totalErrors * first.totalRequests - first.totalErrors * last.totalRequests;
+  const changePercentagePoints = (100 * difference) / (first.totalRequests * last.totalRequests);
+  return { status: 'compared', first, last, changePercentagePoints } as const;
+}
+
+export function getServiceBreakdown({ records, services, dates }: Selection) {
+  if (!dates.length) return [];
+
+  const selectedDates = new Set(dates);
+  const byService = new Map<string, UsageRecord[]>();
+  for (const row of records) {
+    const group = byService.get(row.service) ?? [];
+    group.push(row);
+    byService.set(row.service, group);
+  }
+
+  return services.map((item) => {
+    const rows = byService.get(item.service) ?? [];
+    const missingDates = item.missingDates.filter((date) => selectedDates.has(date));
+    return {
+      service: item.service,
+      metrics: calculateMetrics(rows),
+      coverage: {
+        expectedDays: dates.length,
+        observedDays: dates.length - missingDates.length,
+        missingDates,
+      },
+      comparison: compareErrorRates(rows, dates, missingDates),
+    };
+  });
+}
+
+function getInsight(breakdown: ReturnType<typeof getServiceBreakdown>) {
+  const eligible = breakdown.flatMap(({ service, comparison }) => {
+    if (comparison.status !== 'compared') return [];
+    const { first, last, changePercentagePoints } = comparison;
+    return [{ service, first, last, changePercentagePoints }];
+  });
+  const summary = { comparedServices: eligible.length, thresholdPercentagePoints };
+  const strongest = eligible.sort((a, b) => b.changePercentagePoints - a.changePercentagePoints)[0];
+
+  if (!strongest) return { status: 'insufficient-data', ...summary } as const;
+  if (strongest.changePercentagePoints < thresholdPercentagePoints) {
+    return { status: 'no-alert', ...summary } as const;
+  }
+  return { status: 'increase', ...summary, ...strongest } as const;
+}
+
 export function getDashboardAnalytics(dataset: UsageDataset, filters: DashboardFilters = {}) {
   const selection = filterUsage(dataset, filters);
+  const serviceBreakdown = getServiceBreakdown(selection);
   return {
     metrics: calculateMetrics(selection.records),
     daily: aggregateDaily(selection),
+    serviceBreakdown,
+    insight: getInsight(serviceBreakdown),
   };
 }
