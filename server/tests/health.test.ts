@@ -2,16 +2,19 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app.js';
+import { processUsageData } from '../src/data.js';
+
+const usage = processUsageData([]);
 
 describe('GET /api/health', () => {
   it('returns a healthy status', async () => {
-    const response = await request(createApp()).get('/api/health');
+    const response = await request(createApp(usage)).get('/api/health');
     expect(response.status).toBe(200);
     expect(response.text).toBe('{"status":"ok"}');
   });
 
   it('keeps cross-origin access disabled by default', async () => {
-    const response = await request(createApp())
+    const response = await request(createApp(usage))
       .get('/api/health')
       .set('Origin', 'https://example.com');
     expect(response.get('Access-Control-Allow-Origin')).toBeUndefined();
@@ -19,7 +22,7 @@ describe('GET /api/health', () => {
 
   it('allows the configured frontend origin for API requests and preflight', async () => {
     const origin = 'https://dashboard.example.com';
-    const app = createApp([origin]);
+    const app = createApp(usage, [origin]);
     await request(app)
       .get('/api/health')
       .set('Origin', origin)
@@ -35,7 +38,7 @@ describe('GET /api/health', () => {
   });
 
   it('does not grant access to a different origin', async () => {
-    const app = createApp(['https://dashboard.example.com']);
+    const app = createApp(usage, ['https://dashboard.example.com']);
     const response = await request(app)
       .get('/api/health')
       .set('Origin', 'https://dashboard.example.com.other.test');
@@ -44,7 +47,7 @@ describe('GET /api/health', () => {
 
   it('permits only the Vercel deployments in the allowlist', async () => {
     const origins = ['https://app.vercel.app', 'https://app-preview.vercel.app'];
-    const app = createApp(origins);
+    const app = createApp(usage, origins);
     for (const origin of origins) {
       await request(app)
         .get('/api/health')
