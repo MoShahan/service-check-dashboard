@@ -24,6 +24,7 @@ const usageRow = z
   });
 
 export type UsageRecord = z.infer<typeof usageRow>;
+export type UsageDataset = ReturnType<typeof processUsageData>;
 
 type Source = {
   row: number;

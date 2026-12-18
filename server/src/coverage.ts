@@ -1,6 +1,6 @@
 type ServiceDay = { service: string; date: string };
 
-export function calendarDates(from: string | null, to: string | null) {
+export function calendarDates(from: string | null, to: string | null): string[] {
   const calendar: string[] = [];
   if (!from || !to) return calendar;
 
@@ -35,6 +35,7 @@ export function getCoverage(sourceDays: ServiceDay[], records: ServiceDay[]) {
   return {
     from,
     to,
+    calendar,
     days: calendar.length,
     expectedServiceDays: calendar.length * byService.length,
     observedServiceDays: byService.reduce((sum, entry) => sum + entry.observedDays, 0),

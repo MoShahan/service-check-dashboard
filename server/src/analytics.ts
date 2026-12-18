@@ -1,11 +1,33 @@
 import { z } from 'zod';
 
-import { calendarDates } from './coverage.js';
+import type { UsageRecord } from './data.js';
 
-import type { processUsageData, UsageRecord } from './data.js';
+type ServiceCoverage = {
+  service: string;
+  observedDays: number;
+  missingDates: readonly string[];
+};
 
-type UsageDataset = Pick<ReturnType<typeof processUsageData>, 'records' | 'coverage'>;
-type Selection = ReturnType<typeof filterUsage>;
+type AnalyticsInput = {
+  records: readonly UsageRecord[];
+  coverage: {
+    calendar: readonly string[];
+    byService: readonly ServiceCoverage[];
+  };
+};
+
+type UsageSelection = {
+  records: readonly UsageRecord[];
+  dates: readonly string[];
+  services: readonly ServiceCoverage[];
+};
+
+type DailyUsage = {
+  date: string;
+  requests: number | null;
+  p95Ms?: number | null;
+  missingServices: string[];
+};
 
 const windowDays = 7;
 const thresholdPercentagePoints = 0.5;
@@ -24,7 +46,10 @@ const filterSchema = z
 
 export type DashboardFilters = z.input<typeof filterSchema>;
 
-export function filterUsage({ records, coverage }: UsageDataset, filters: DashboardFilters = {}) {
+export function filterUsage(
+  { records, coverage }: AnalyticsInput,
+  filters: unknown = {},
+): UsageSelection {
   const { service, search, from, to } = filterSchema
     .refine(
       (query) =>
@@ -39,7 +64,7 @@ export function filterUsage({ records, coverage }: UsageDataset, filters: Dashbo
   );
   const names = new Set(services.map((item) => item.service));
   const inRange = (date: string) => (!from || date >= from) && (!to || date <= to);
-  const dates = services.length ? calendarDates(coverage.from, coverage.to).filter(inRange) : [];
+  const dates = services.length ? coverage.calendar.filter(inRange) : [];
   const selected = records.filter((row) => names.has(row.service) && inRange(row.date));
 
   return { records: selected, services, dates };
@@ -65,7 +90,7 @@ export function calculateMetrics(records: readonly UsageRecord[]) {
   };
 }
 
-export function aggregateDaily({ records, dates, services }: Selection) {
+export function aggregateDaily({ records, dates, services }: UsageSelection): DailyUsage[] {
   const requestsByDate = new Map<string, number>();
   // A daily percentile belongs to one service in one region.
   const singleSeries =
@@ -126,7 +151,7 @@ function compareErrorRates(
   return { status: 'compared', first, last, changePercentagePoints } as const;
 }
 
-export function getServiceBreakdown({ records, services, dates }: Selection) {
+export function getServiceBreakdown({ records, services, dates }: UsageSelection) {
   if (!dates.length) return [];
 
   const selectedDates = new Set(dates);
@@ -169,7 +194,7 @@ function getInsight(breakdown: ReturnType<typeof getServiceBreakdown>) {
   return { status: 'increase', ...summary, ...strongest } as const;
 }
 
-export function getDashboardAnalytics(dataset: UsageDataset, filters: DashboardFilters = {}) {
+export function getDashboardAnalytics(dataset: AnalyticsInput, filters: unknown = {}) {
   const selection = filterUsage(dataset, filters);
   const serviceBreakdown = getServiceBreakdown(selection);
   return {

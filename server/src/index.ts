@@ -18,7 +18,7 @@ console.info(
   `Usage data: ${diagnostics.acceptedRows}/${diagnostics.inputRows} rows accepted, ` +
     `${coverage.observedServiceDays}/${coverage.expectedServiceDays} service-days covered`,
 );
-const app = createApp(clientOrigins);
+const app = createApp(usage, clientOrigins);
 
 if (serveClient) {
   app.use(express.static(fileURLToPath(new URL('../client/', import.meta.url))));
