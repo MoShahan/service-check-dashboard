@@ -96,3 +96,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Check the built dashboard and the Render API
+        shell: bash
+        env:
+          NODE_ENV: production
+          HOST: 127.0.0.1
+          PORT: '3001'
+        run: |
+          node dist/server/index.js &
+          combined=$!
+          RENDER=true PORT=3002 CLIENT_ORIGIN=https://dashboard.example.com node dist/server/index.js &
+          api=$!
+          trap 'kill "$combined" "$api" 2>/dev/null || true' EXIT
+
+          for base in http://127.0.0.1:3001 http://127.0.0.1:3002; do
+            curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$base/api/health" | jq -e '.status == "ok"'
+            curl -fsS "$base/api/services" | jq -e '.services | length == 8'
+            curl -fsS "$base/api/dashboard" | jq -e '.metrics.totalRequests > 0'
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/service-usage.json")" = 404
+          done
+
+          curl -fsS http://127.0.0.1:3001/ | grep -F 'id="root"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3002/)" = 404
+          curl -fsSI -H 'Origin: https://dashboard.example.com' http://127.0.0.1:3002/api/dashboard |
+            grep -iF 'Access-Control-Allow-Origin: https://dashboard.example.com'
+
+          # A second server on the occupied port must report a startup failure.
+          status=0
+          output=$(timeout 10s npm run serve 2>&1) || status=$?
+          test "$status" = 1
+          grep -F EADDRINUSE <<< "$output"
