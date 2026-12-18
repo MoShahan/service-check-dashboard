@@ -1,20 +1,29 @@
-import { dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 
 import { createApp } from './app.js';
+import { getServerConfig } from './config.js';
+import { loadUsageData } from './data.js';
 
-const port = Number(process.env.PORT ?? 3001);
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('PORT must be an integer between 1 and 65535');
+const envFile = new URL('../../.env', import.meta.url);
+if (existsSync(envFile)) loadEnvFile(envFile);
+
+const { host, port, clientOrigins, serveClient } = getServerConfig(process.env);
+const usage = await loadUsageData();
+const { diagnostics, coverage } = usage;
+console.info(
+  `Usage data: ${diagnostics.acceptedRows}/${diagnostics.inputRows} rows accepted, ` +
+    `${coverage.observedServiceDays}/${coverage.expectedServiceDays} service-days covered`,
+);
+const app = createApp(clientOrigins);
+
+if (serveClient) {
+  app.use(express.static(fileURLToPath(new URL('../client/', import.meta.url))));
 }
 
-const app = createApp();
-const clientDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '../client');
-
-app.use(express.static(clientDirectory));
-
-app.listen(port, '127.0.0.1', () => {
-  console.log(`Server listening on http://127.0.0.1:${port}`);
+app.listen(port, host, () => {
+  console.log(`Server listening on ${host} port ${port}`);
 });
