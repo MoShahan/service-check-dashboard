@@ -30,6 +30,11 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+function selectDay(date: string) {
+  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: date } });
+  fireEvent.change(screen.getByLabelText('End date'), { target: { value: date } });
+}
+
 it('displays the accepted October totals and explains the missing service-day', async () => {
   const user = userEvent.setup();
   render(<App />);
@@ -44,6 +49,36 @@ it('displays the accepted October totals and explains the missing service-day', 
   expect(screen.getByText(/is missing Oct 19/)).toHaveTextContent('web-gateway');
 });
 
+it('shows the weekly error rates behind the October search alert', async () => {
+  render(<App />);
+  const insight = await screen.findByRole('region', { name: 'Service insight' });
+  expect(within(insight).getByRole('heading', { name: 'search' })).toBeVisible();
+  expect(insight).toHaveTextContent('2.07 percentage points');
+  const rates = within(insight).getByRole('group', { name: 'Weekly error rates' });
+  expect(rates).toHaveTextContent(/0\.63%.*2\.70%/);
+});
+
+it('shows the partial October 19 total and the missing gateway observation', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByLabelText('Usage summary');
+  selectDay('2026-10-19');
+
+  const summary = await screen.findByLabelText('Usage summary');
+  expect(summary).toHaveTextContent('1,049,175');
+  expect(summary).toHaveTextContent('3,849 failed requests');
+  expect(summary).toHaveTextContent('0.37%');
+  expect(summary).toHaveTextContent('$483.56');
+  expect(screen.getByText(/7 of 8 service-days/)).toBeVisible();
+  const daily = screen.getByRole('table', { name: /daily requests/i });
+  expect(within(daily).getByRole('row', { name: /Oct 19 1,049,175 web-gateway/ })).toBeVisible();
+
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Service' }), 'web-gateway');
+  expect(await screen.findByText('No observations for these dates')).toBeVisible();
+  expect(screen.getByText('0/1 day')).toBeVisible();
+  expect(screen.queryByLabelText('Usage summary')).not.toBeInTheDocument();
+});
+
 it.each([
   ['payments-api', '2026-10-12', '92,895', '$92.04', '167'],
   ['payments-api', '2026-10-19', '95,398', '$96.98', '183'],
@@ -55,8 +90,7 @@ it.each([
   render(<App />);
   await screen.findByLabelText('Usage summary');
   await user.selectOptions(screen.getByRole('combobox', { name: 'Service' }), name);
-  fireEvent.change(screen.getByLabelText('Start date'), { target: { value: date } });
-  fireEvent.change(screen.getByLabelText('End date'), { target: { value: date } });
+  selectDay(date);
 
   const summary = await screen.findByLabelText('Usage summary');
   expect(summary).toHaveTextContent(requests);
