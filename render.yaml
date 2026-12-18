@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: service-check-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build --workspace server
+    startCommand: npm run serve
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: CLIENT_ORIGIN
+        sync: false
