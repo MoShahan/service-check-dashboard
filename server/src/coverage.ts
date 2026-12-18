@@ -1,17 +1,21 @@
 type ServiceDay = { service: string; date: string };
 
+export function calendarDates(from: string | null, to: string | null) {
+  const calendar: string[] = [];
+  if (!from || !to) return calendar;
+
+  const end = Date.parse(to);
+  for (let time = Date.parse(from); time <= end; time += 86_400_000) {
+    calendar.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return calendar;
+}
+
 export function getCoverage(sourceDays: ServiceDay[], records: ServiceDay[]) {
   const dates = sourceDays.map(({ date }) => date).sort();
   const from = dates.at(0) ?? null;
   const to = dates.at(-1) ?? null;
-  const calendar: string[] = [];
-
-  if (from && to) {
-    const end = Date.parse(to);
-    for (let time = Date.parse(from); time <= end; time += 86_400_000) {
-      calendar.push(new Date(time).toISOString().slice(0, 10));
-    }
-  }
+  const calendar = calendarDates(from, to);
 
   // Multiple regions on the same date count as one observed day for the service.
   const observed = new Map<string, Set<string>>();
