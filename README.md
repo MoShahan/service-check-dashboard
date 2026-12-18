@@ -1,10 +1,15 @@
 # Service Usage Dashboard
 
-A portfolio-focused operations dashboard built with React, Vite, Express and strict TypeScript.
+A portfolio-focused operations dashboard built with React, Vite, Tailwind CSS, Express and strict TypeScript.
 
-## Current status
+## Using the dashboard
 
-The project scaffold includes a React page, an Express health endpoint, workspace scripts and quality checks. The dashboard analytics, filters and charts are planned in [project-plan.md](./project-plan.md).
+The Express API validates the dataset once at startup. The React dashboard uses [server-calculated metrics](./server/src/analytics.ts) to show request volume, error rate and recorded cost for the selected services and dates.
+
+- Start with **Service insight** to see the largest qualifying error-rate increase. Select **View service** or a service name in the breakdown to inspect its traffic over the same dates.
+- Combine an exact service, a partial name search and inclusive dates. **Reset** returns to the full dataset range. **Export CSV** downloads the filtered service breakdown.
+- Switch **Daily requests** to **Table** for exact counts, missing services and single-series p95 latency. An amber dot marks a partial daily total. A gap means the day has no observations.
+- Sort the service table by a column heading, or use the sort controls on a phone. Expand **Data quality** for coverage, exclusions and measurement assumptions.
 
 ## Getting started
 
@@ -15,15 +20,63 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite proxies API requests to the Express server at http://127.0.0.1:3001.
+Open http://127.0.0.1:5173. Vite proxies `/api` to Express on port 3001 by default. For a different local port, copy [.env.example](./.env.example) to `.env` at the repository root, set `PORT` and restart both processes.
 
-To build and serve the production application with one command after installation:
+To try the production build locally, run the following command after installation.
 
 ```sh
 npm start
 ```
 
-Open http://127.0.0.1:3001. Set `PORT` to change the Express port for production.
+Open http://127.0.0.1:3001 or the port you configured.
+
+## API
+
+- `GET /api/health` returns `{"status":"ok"}`.
+- `GET /api/services` returns the full list of normalized service names in `services` and the dataset bounds in `from` and `to`.
+- `GET /api/dashboard` returns `metrics`, `daily`, `serviceBreakdown`, `insight` and `quality`. The counts under `quality.source` describe the entire file. The observed and expected service-days under `quality.selection` reflect the filters.
+
+Combine any of the following optional filters on the dashboard endpoint. Supply each parameter at most once.
+
+- `service` selects one service by name.
+- `search` matches part of a service name, ignoring case.
+- `from` and `to` are inclusive calendar dates in `YYYY-MM-DD` format.
+
+For example, [view October 19 for the web gateway locally](http://127.0.0.1:3001/api/dashboard?service=web-gateway&from=2026-10-19&to=2026-10-19) to see how a missing observation appears. A valid search with no matches returns HTTP 200, `null` metrics and empty series.
+
+Errors use an `error` object with a stable `code` and a readable `message`. Invalid dates, reversed ranges, unknown services, unsupported filters and repeated parameters return HTTP 400 with field-level `issues`. Unknown API paths return 404, unsupported methods return 405 and unexpected failures return 500.
+
+## Deployment
+
+Deployment uses two services from the same repository. Keep the **root directory** set to the repository root on both platforms. This gives each build access to the npm workspaces and `package-lock.json`.
+
+| Host   | What it runs                         | Required environment variable                         |
+| ------ | ------------------------------------ | ----------------------------------------------------- |
+| Vercel | React static site from `dist/client` | `VITE_API_BASE_URL=https://your-api.onrender.com/api` |
+| Render | Express API from `dist/server`       | `CLIENT_ORIGIN=https://your-dashboard.vercel.app`     |
+
+Replace the example URLs with the domains assigned to your services. Keep these settings on the hosts so `npm run dev` continues to use the local API.
+
+### 1. Deploy the API on Render
+
+1. Choose the project name or custom domain you intend to use for the Vercel site.
+2. In Render, create a [Blueprint](https://render.com/docs/blueprint-spec) from the repository. [render.yaml](./render.yaml) defines a free Node web service called `service-check-api`.
+3. When prompted for `CLIENT_ORIGIN`, enter the expected Vercel HTTPS origin, with no path. Render supplies `PORT`. The service listens on `0.0.0.0` and serves only the API.
+4. Copy the assigned Render URL. Verify that `https://your-api.onrender.com/api/health` returns `{"status":"ok"}`.
+
+The Blueprint builds with `npm ci --include=dev && npm run build --workspace server` and starts with `npm run serve`. The [free instance can sleep when idle](https://render.com/docs/free), so the first request may take about a minute.
+
+### 2. Deploy the frontend on Vercel
+
+1. Import the same repository in Vercel. [vercel.json](./vercel.json) configures the [Vite deployment](https://vercel.com/docs/frameworks/frontend/vite) to install dependencies with `npm ci --include=dev`, build with `npm run build --workspace client` and publish `dist/client`.
+2. Before deploying, set `VITE_API_BASE_URL` in Vercel's Production environment to the Render HTTPS URL with `/api` appended. Vite includes this value in the browser bundle. Keep secrets out of `VITE_` variables.
+3. Deploy and copy the stable production domain from Vercel. If it differs from the expected one, update `CLIENT_ORIGIN` on Render and restart the API. Changes to `VITE_API_BASE_URL` require rebuilding the frontend.
+
+### 3. Verify and share
+
+Open the production Vercel URL and check for **API connected**. In the browser's Network panel, verify that the request goes to the Render domain at `/api/health` and returns JSON. Share the Vercel production URL with reviewers.
+
+For optional Vercel previews, set `VITE_API_BASE_URL` for the Preview environment too. Add each trusted preview origin to `PREVIEW_ORIGINS` on Render as a comma-separated list of exact HTTPS origins. A stable branch URL avoids updating this list for each commit. Wildcard domains are rejected.
 
 ## Quality checks
 
@@ -43,11 +96,35 @@ Husky runs lint-staged on pre-commit. Staged TypeScript files are formatted and 
 ## Project structure
 
 - `client/` — React application and frontend tests
+- `client/src/styles.css` — Tailwind CSS 4 entry point and theme tokens, processed by the Vite plugin
+- `client/src/components/ui.ts` — shared Tailwind utilities for dashboard components
 - `server/` — Express application and backend tests
 - `service-usage.json` — original source dataset
-- `question.md` — assignment brief
-- `project-plan.md` — implementation checklist and data-handling decisions
 
 ## Data handling
 
-The original JSON will remain unchanged. The planned processing removes exact duplicates, flags ambiguous service records, preserves missing latency and documents negative costs. See the plan for details.
+Run `npm run data:check` from the repository root to see the diagnostics and coverage report. The server reads `service-usage.json` into memory and never writes to it. Row numbers start at 1 and refer to the original JSON array.
+
+- Validate calendar dates, service and region names, numeric measurements and request counts. Exclude invalid rows with a reason. Errors must be between zero and the number of requests.
+- Keep one copy of each identical record. The second October 12 payments record duplicates row 90.
+- Trim and lowercase service names. When distinct rows share a date, service and region, keep a row only if it is the sole one originally using the normalized name. Otherwise set the entire conflicting group aside.
+- On October 19 this rule keeps row 147 and excludes row 152 (`Payments-API`). Its intended service is uncertain, so the report leaves a gap for `web-gateway`.
+- Preserve both missing latency values as `null`. Retain the October 9 search cost of −$130.28 as a possible credit and flag it for review.
+
+The current dataset yields **239 accepted rows from 241**. Coverage counts each service once per calendar day across regions. It uses recognizable service names and dates from the input, including rows with invalid measurements, to establish the expected range. The report covers **239 of 240 service-days** across eight services from October 1–30, 2026. Missing observations stay missing.
+
+## Dashboard calculations
+
+The summary and daily series use the same filtered records. The error rate divides total errors by total requests and expresses the result as a percentage. Zero requests produce a `null` rate. Recorded cost includes credits and is summed in cents before conversion to USD.
+
+When no records match, `metrics` is `null`. The daily series spans the selected dates within the dataset. Each day lists any missing services, so partial totals are identifiable. A day with no observations has `null` requests, while an observed zero stays zero.
+
+The service breakdown reports requests, errors, error rate, cost and missing dates for each selected service. Daily p95 latency is available only when the selection covers one service in one region.
+
+The comparison uses the first and last seven calendar days of the filtered range. A service needs at least 14 days in the range, an observation on every day in both windows and positive total requests in each window. A gap between the windows remains visible in the coverage report.
+
+The dashboard highlights the largest increase of at least **0.5 percentage points** and includes both date windows and their weighted rates. `no-alert` means at least one comparison was possible but none reached the threshold. `insufficient-data` means no service qualified for comparison.
+
+## Future improvement
+
+Store the selected filters in the page URL so an operations lead can share the exact service and date range with a teammate investigating an incident.
