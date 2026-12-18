@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { checkHealth } from './api';
+
 type Connection = 'loading' | 'connected' | 'unavailable';
 
 export default function App() {
@@ -10,9 +12,8 @@ export default function App() {
 
     async function checkConnection() {
       try {
-        const response = await fetch('/api/health', { signal: controller.signal });
-        if (!response.ok) throw new Error('Health check failed');
-        if (!controller.signal.aborted) setConnection('connected');
+        const healthy = await checkHealth(controller.signal);
+        if (!controller.signal.aborted) setConnection(healthy ? 'connected' : 'unavailable');
       } catch {
         if (!controller.signal.aborted) setConnection('unavailable');
       }
