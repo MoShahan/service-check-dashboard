@@ -2,7 +2,7 @@
 
 A portfolio-focused operations dashboard built with React, Vite, Tailwind CSS, Express and strict TypeScript.
 
-[Getting started](#getting-started) · [Mobile views](#mobile-views) · [Data handling](#data-handling) · [Deployment](#deployment)
+[Getting started](#getting-started) · [November demo](#november-demo) · [Mobile views](#mobile-views) · [Data handling](#data-handling) · [Deployment](#deployment)
 
 ![Desktop dashboard showing 44,229,319 requests, a 0.38% error rate, $16,582.97 in recorded cost and a daily traffic chart for eight services](./docs/screenshots/dashboard.png)
 
@@ -10,16 +10,33 @@ _The October overview flags `search` for investigation. Its error rate rose from
 
 ## Using the dashboard
 
-The Express API validates the dataset once at startup. The React dashboard uses [server-calculated metrics](./server/src/analytics.ts) to show request volume, error rate and recorded cost for the selected services and dates.
+The dashboard opens with **October**, the original dataset supplied for the project. Choose **November Demo** in the header to explore a separate synthetic dataset. The question mark beside the switch explains the difference.
+
+Switching datasets clears the current service, search and date filters. The date inputs, charts, [metrics](./server/src/analytics.ts), quality report and CSV export all use the selected file. **Reset** and **Refresh** keep that file selected.
 
 - Start with **Service insight** to see the largest qualifying error-rate increase. Select **View service** or a service name in the breakdown to inspect its traffic over the same dates.
-- Combine an exact service, a partial name search and inclusive dates. **Reset** returns to the full dataset range. **Export CSV** downloads the filtered service breakdown.
-- Switch **Daily requests** to **Table** for exact counts, missing services and single-series p95 latency. An amber dot marks a partial daily total. A gap means the day has no observations.
+- Open **All services** and check one or more names. The dashboard updates as you select them. Choose **Done** to close the list or **All services** to clear just the service selection.
+- Search within the selected services and choose an inclusive date range. **Reset** clears all filters. **Export CSV** downloads the filtered service breakdown.
+- In **Daily requests**, an amber dot marks a partial daily total. A gap means the day has no observations.
+- Switch to **Table** for exact counts, missing services and single-series p95 latency. Use **View full table** to see all selected dates on the page. **Collapse table** restores the compact view. Ranges of six days or fewer already appear in full.
+- Select **Requests** to see the busiest day first or **Missing services** to see the day with the most missing services. **Date** restores chronological order. Select the same heading again to reverse the order. Unavailable request and p95 values stay at the bottom when sorting those columns.
 - Sort the service table by a column heading, or use the sort controls on a phone. Expand **Data quality** for coverage, exclusions and measurement assumptions.
+
+### November demo
+
+The demo adds `checkout-api` and `inventory-api` to the eight original services. Open **Data quality** to see why 49 of 289 rows were excluded. The validator found 15 exact duplicates, 22 conflicting rows and 12 invalid rows. The remaining 240 records cover 235 of 300 expected service-days because some services report from multiple regions.
+
+| Where to look  | What to check                                                             |
+| -------------- | ------------------------------------------------------------------------- |
+| November 12–13 | All ten services have missing data. The daily table shows **N/A**.        |
+| November 14    | All ten services report zero requests. The error rate is unavailable.     |
+| November 18    | Two services report zero requests and eight are missing.                  |
+| November 19    | Every request to `web-gateway` fails.                                     |
+| Full month     | **Service insight** flags the late increase in errors for `checkout-api`. |
 
 ### Mobile views
 
-The overview shows traffic across all eight services. Selecting `search` and switching to **Table** reveals that p95 latency climbed from 713 ms on October 25 to 1,389 ms on October 30.
+The October overview shows traffic across all eight services. Selecting `search` and switching to **Table** reveals that p95 latency climbed from 713 ms on October 25 to 1,389 ms on October 30.
 
 <p align="center">
   <img src="./docs/screenshots/mobile-overview.png" width="42%" alt="Mobile overview with service and date filters, three summary cards and a daily requests chart" />
@@ -52,15 +69,17 @@ Open http://127.0.0.1:3001 or the port you configured.
 - `GET /api/services` returns the full list of normalized service names in `services` and the dataset bounds in `from` and `to`.
 - `GET /api/dashboard` returns `metrics`, `daily`, `serviceBreakdown`, `insight` and `quality`. The counts under `quality.source` describe the entire file. The observed and expected service-days under `quality.selection` reflect the filters.
 
-Combine any of the following optional filters on the dashboard endpoint. Supply each parameter at most once.
+Both `/api/services` and `/api/dashboard` accept `dataset=october` (the default) or `dataset=november`. Each request selects one file independently. For example, [view November 12–14 locally](http://127.0.0.1:3001/api/dashboard?dataset=november&from=2026-11-12&to=2026-11-14) to compare missing days with zero traffic.
 
-- `service` selects one service by name.
-- `search` matches part of a service name, ignoring case.
+Combine any of the following optional filters on the dashboard endpoint.
+
+- `service` selects an exact name. Repeat it to include several services, as in `?service=search&service=notifications`. Names are case-insensitive and each service is counted once. Omit this filter to include all services.
+- `search` narrows the selection to names containing the search text, ignoring case.
 - `from` and `to` are inclusive calendar dates in `YYYY-MM-DD` format.
 
 For example, [view October 19 for the web gateway locally](http://127.0.0.1:3001/api/dashboard?service=web-gateway&from=2026-10-19&to=2026-10-19) to see how a missing observation appears. A valid search with no matches returns HTTP 200, `null` metrics and empty series.
 
-Errors use an `error` object with a stable `code` and a readable `message`. Invalid dates, reversed ranges, unknown services, unsupported filters and repeated parameters return HTTP 400 with field-level `issues`. Unknown API paths return 404, unsupported methods return 405 and unexpected failures return 500.
+Errors use an `error` object with a stable `code` and a readable `message`. Invalid dates, reversed ranges, unknown services, unsupported filters and repeated parameters other than `service` return HTTP 400 with field-level `issues`. Unknown API paths return 404, unsupported methods return 405 and unexpected failures return 500.
 
 ## Deployment
 
@@ -90,7 +109,7 @@ The Blueprint builds with `npm ci --include=dev && npm run build --workspace ser
 
 ### 3. Verify and share
 
-Open the production Vercel URL and check for **API connected**. In the browser's Network panel, verify that the request goes to the Render domain at `/api/health` and returns JSON. Share the Vercel production URL with reviewers.
+Open the production Vercel URL and confirm that the service list and usage totals load. In the browser's Network panel, verify that `/api/services` and `/api/dashboard` return JSON from the Render domain. Share the Vercel production URL with reviewers.
 
 For optional Vercel previews, set `VITE_API_BASE_URL` for the Preview environment too. Add each trusted preview origin to `PREVIEW_ORIGINS` on Render as a comma-separated list of exact HTTPS origins. A stable branch URL avoids updating this list for each commit. Wildcard domains are rejected.
 
@@ -109,7 +128,7 @@ For optional Vercel previews, set `VITE_API_BASE_URL` for the Preview environmen
 
 Husky runs lint-staged on pre-commit. Staged TypeScript files are formatted and linted. GitHub Actions runs separate quality jobs in [.github/workflows/quality.yml](./.github/workflows/quality.yml).
 
-The production build job starts the compiled server twice to exercise the combined dashboard and the API-only configuration used on Render. It checks all three endpoints, frontend access, CORS and whether the source file stays private. It also checks that starting another server on an occupied port fails.
+The production build job starts the compiled server twice to exercise the combined dashboard and the API-only configuration used on Render. It checks both datasets, all three endpoints, frontend access, CORS and whether both source files stay private. It also checks that starting another server on an occupied port fails.
 
 ## Project structure
 
@@ -117,13 +136,14 @@ The production build job starts the compiled server twice to exercise the combin
 - `client/src/styles.css` — Tailwind CSS 4 entry point and theme tokens, processed by the Vite plugin
 - `client/src/components/ui.ts` — shared Tailwind utilities for dashboard components
 - `server/` — Express application and backend tests
-- `service-usage.json` — original source dataset
+- `service-usage.json` — original October dataset
+- `service-usage-november.json` — synthetic November demo dataset
 
 ## Data handling
 
 The [ER diagram](./er-diagram.md) shows how source rows, service-days, usage records and diagnostics relate. The [proposed PostgreSQL schema](./database-schema.md) maps that model to six tables and includes example queries for totals and missing days. The dashboard runs without a database.
 
-Run `npm run data:check` from the repository root to see the diagnostics and coverage report. The server reads `service-usage.json` into memory and never writes to it. Row numbers start at 1 and refer to the original JSON array.
+Run `npm run data:check` for October or `npm run data:check -- november` for the demo. Express validates each file separately at startup and keeps both in memory. Both source files are read-only. Row numbers start at 1 in each file.
 
 - Validate calendar dates, service and region names, numeric measurements and request counts. Exclude invalid rows with a reason. Errors must be between zero and the number of requests.
 - Keep one copy of each identical record. The second October 12 payments record duplicates row 90.
@@ -131,7 +151,7 @@ Run `npm run data:check` from the repository root to see the diagnostics and cov
 - On October 19 this rule keeps row 147 and excludes row 152 (`Payments-API`). Its intended service is uncertain, so the report leaves a gap for `web-gateway`.
 - Preserve both missing latency values as `null`. Retain the October 9 search cost of −$130.28 as a possible credit and flag it for review.
 
-The current dataset yields **239 accepted rows from 241**. Coverage counts each service once per calendar day across regions. It uses recognizable service names and dates from the input, including rows with invalid measurements, to establish the expected range. The report covers **239 of 240 service-days** across eight services from October 1–30, 2026. Missing observations stay missing.
+The October dataset yields **239 accepted rows from 241**. Coverage counts each service once per calendar day across regions. It uses recognizable service names and dates from the input, including rows with invalid measurements, to establish the expected range. The report covers **239 of 240 service-days** across eight services from October 1–30, 2026. Missing observations stay missing.
 
 ![Service breakdown for eight services with Data quality expanded to explain the missing October 19 web-gateway observation and the two excluded rows](./docs/screenshots/service-breakdown.png)
 
@@ -139,7 +159,9 @@ The current dataset yields **239 accepted rows from 241**. Coverage counts each 
 
 The summary and daily series use the same filtered records. The error rate divides total errors by total requests and expresses the result as a percentage. Zero requests produce a `null` rate. Recorded cost includes credits and is summed in cents before conversion to USD.
 
-When no records match, `metrics` is `null`. The daily series spans the selected dates within the dataset. Each day lists any missing services, so partial totals are identifiable. A day with no observations has `null` requests, while an observed zero stays zero.
+The daily series covers every calendar day between the first and last recognizable source dates within the selected range. Partial totals include only reported counts. The table lists each missing service and shows the count beside the names.
+
+A recorded zero counts as an observation. When all selected services are missing on a day, the API returns `null` requests. The chart leaves a gap and the table shows **N/A**. If the entire selection has no observations, the dashboard opens the daily table and omits the summary metrics.
 
 The service breakdown reports requests, errors, error rate, cost and missing dates for each selected service. Daily p95 latency is available only when the selection covers one service in one region.
 
