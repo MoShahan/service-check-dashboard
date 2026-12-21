@@ -86,14 +86,22 @@ export type ServiceList = z.infer<typeof serviceListSchema>;
 export type Dashboard = z.infer<typeof dashboardSchema>;
 export type DailyUsage = z.infer<typeof dailyUsage>;
 export type ServiceRow = z.infer<typeof breakdown>;
+export type Dataset = 'october' | 'november';
 
-export type Filters = { service: string; search: string; from: string; to: string };
-export const defaultFilters: Filters = { service: '', search: '', from: '', to: '' };
+export type Filters = { services: string[]; search: string; from: string; to: string };
+export const defaultFilters: Filters = { services: [], search: '', from: '', to: '' };
 
-export function dashboardPath(filters: Filters): `/${string}` {
+export function datasetPath(
+  endpoint: '/services' | '/dashboard',
+  dataset: Dataset,
+  filters: Filters = defaultFilters,
+): `/${string}` {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
+  if (dataset === 'november') query.set('dataset', dataset);
+  const { services, ...fields } = filters;
+  for (const name of services) query.append('service', name);
+  for (const [key, value] of Object.entries(fields)) {
     if (value.trim()) query.set(key, value.trim());
   }
-  return query.size ? `/dashboard?${query}` : '/dashboard';
+  return query.size ? `${endpoint}?${query}` : endpoint;
 }
