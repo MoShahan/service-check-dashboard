@@ -11,18 +11,33 @@ import {
 
 import { cost, count, percent, periodLabel, plural } from '../format';
 
+import { HelpTooltip } from './HelpTooltip';
 import { heading, metricGrid, panel, panelHeader, warningBadge } from './ui';
 
 import type { Dashboard } from '../dashboard';
 
+function describeRequests({ serviceBreakdown, daily }: Dashboard) {
+  const services = plural(serviceBreakdown.length, 'service');
+  const days = plural(daily.length, 'day');
+  const reporting = serviceBreakdown.filter((row) => row.metrics !== null).length;
+  const observedDays = daily.filter((day) => day.requests !== null).length;
+  if (reporting === serviceBreakdown.length && observedDays === daily.length) {
+    return `Requests received ${reporting === 1 ? 'by' : 'across'} ${services} over ${days}`;
+  }
+
+  const scope = reporting < serviceBreakdown.length ? `${reporting} of ${services}` : services;
+  const period = observedDays < daily.length ? `on ${observedDays} of ${days}` : `over ${days}`;
+  return `Requests recorded for ${scope} ${period}`;
+}
+
 export function MetricCards({ data }: { data: Dashboard }) {
-  const { metrics, serviceBreakdown, daily } = data;
+  const { metrics } = data;
   const cards = [
     {
       label: 'Total requests',
       icon: Activity,
       value: count(metrics?.totalRequests ?? null),
-      detail: `${plural(serviceBreakdown.length, 'service')} over ${plural(daily.length, 'day')}`,
+      detail: describeRequests(data),
     },
     {
       label: 'Error rate',
@@ -54,14 +69,16 @@ export function MetricCards({ data }: { data: Dashboard }) {
           <dd className="col-start-2 row-span-2 row-start-1 self-center text-[clamp(1.2rem,5vw,1.5rem)] leading-tight font-[660] tracking-[-0.045em] wrap-anywhere md:mt-2 md:mb-1 md:text-2xl lg:text-[clamp(1.65rem,2.35vw,2.125rem)]">
             {value}
           </dd>
-          <dd className="col-start-1 text-xs text-muted max-md:mt-0.5 lg:text-caption">{detail}</dd>
+          <dd className="col-start-1 text-xs text-balance text-muted max-md:mt-0.5 lg:text-caption">
+            {detail}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-const insightPanel = `${panel} flex flex-col p-card lg:py-5.5`;
+const insightPanel = `${panel} flex flex-col p-card lg:sticky lg:top-4 lg:py-5.5`;
 
 type InsightProps = {
   insight: Dashboard['insight'];
@@ -72,10 +89,17 @@ type InsightProps = {
 
 export function Insight({ insight, days, selected, onSelect }: InsightProps) {
   const title = (
-    <h2 id="insight-title" className={heading}>
-      <Lightbulb className="text-brand" size={19} aria-hidden="true" />
-      Service insight
-    </h2>
+    <div className="relative flex items-center">
+      <h2 id="insight-title" className={heading}>
+        <Lightbulb className="text-brand" size={19} aria-hidden="true" />
+        Service insight
+      </h2>
+      <HelpTooltip label="How Service insight works">
+        We highlight the service whose error rate rose the most between the first and last 7 days of
+        your selection. The increase must be at least {insight.thresholdPercentagePoints} percentage
+        points.
+      </HelpTooltip>
+    </div>
   );
 
   if (insight.status !== 'increase') {
@@ -103,7 +127,7 @@ export function Insight({ insight, days, selected, onSelect }: InsightProps) {
     );
   }
 
-  const { first, last, service, changePercentagePoints } = insight;
+  const { first, last, service } = insight;
   return (
     <section className={insightPanel} aria-labelledby="insight-title">
       <div className={panelHeader}>
@@ -116,11 +140,10 @@ export function Insight({ insight, days, selected, onSelect }: InsightProps) {
         {service}
       </h3>
       <p className="leading-relaxed text-muted">
-        Error rate rose by{' '}
-        <strong className="font-semibold text-danger">
-          {changePercentagePoints.toFixed(2)} percentage points
-        </strong>{' '}
-        between the first and last weeks.
+        Error rate rose from{' '}
+        <strong className="font-semibold text-ink">{percent(first.errorRatePercent)}</strong> to{' '}
+        <strong className="font-semibold text-danger">{percent(last.errorRatePercent)}</strong>{' '}
+        between the first and last week.
       </p>
       <div
         className="my-5 grid gap-2.5 text-caption text-body tabular-nums lg:gap-3.5"
