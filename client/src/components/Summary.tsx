@@ -127,7 +127,8 @@ export function Insight({ insight, days, selected, onSelect }: InsightProps) {
     );
   }
 
-  const { first, last, service } = insight;
+  const { first, last, service, errorRateRatio } = insight;
+  const multiple = errorRateRatio?.toFixed(1);
   return (
     <section className={insightPanel} aria-labelledby="insight-title">
       <div className={panelHeader}>
@@ -139,38 +140,39 @@ export function Insight({ insight, days, selected, onSelect }: InsightProps) {
       <h3 className="mt-4.5 mb-1.5 text-xl font-semibold tracking-tight wrap-anywhere md:text-2xl lg:mt-6">
         {service}
       </h3>
-      <p className="leading-relaxed text-muted">
-        Error rate rose from{' '}
-        <strong className="font-semibold text-ink">{percent(first.errorRatePercent)}</strong> to{' '}
-        <strong className="font-semibold text-danger">{percent(last.errorRatePercent)}</strong>{' '}
-        between the first and last week.
+      <p className="leading-relaxed text-pretty text-body">
+        {multiple && multiple !== '1.0' ? (
+          <>
+            The error rate rose to{' '}
+            <strong className="font-semibold text-danger">{multiple}×</strong> its first-week level.
+          </>
+        ) : (
+          `The error rate rose from ${percent(first.errorRatePercent)} to ${percent(last.errorRatePercent)}.`
+        )}
       </p>
       <div
-        className="my-5 grid gap-2.5 text-caption text-body tabular-nums lg:gap-3.5"
+        className="relative my-4 grid grid-cols-2 rounded-xl border border-line bg-canvas py-3 text-center tabular-nums"
         role="group"
         aria-label="Weekly error rates"
       >
         {[first, last].map((period) => (
-          <div
-            className="grid grid-cols-[5.4rem_1fr_3.8rem] items-center gap-3 max-[22rem]:grid-cols-[5rem_1fr_3.4rem] max-[22rem]:gap-2"
-            key={period.from}
-          >
-            <span>{periodLabel(period.from, period.to)}</span>
-            <svg aria-hidden="true" className="h-[7px] w-full min-w-0 rounded-full bg-slate-100">
-              <rect
-                width={`${(100 * period.errorRatePercent) / last.errorRatePercent}%`}
-                height="100%"
-                rx="3.5"
-                className={period === last ? 'fill-rose-400' : 'fill-blue-300'}
-              />
-            </svg>
-            <b
-              className={`text-right font-semibold ${period === last ? 'text-danger' : 'text-ink'}`}
+          <div key={period.from} className="grid gap-1 first:border-r first:border-line">
+            <span className="text-caption font-medium text-body">
+              {period === first ? 'First week' : 'Last week'}
+            </span>
+            <strong
+              className={`text-2xl leading-tight font-semibold tracking-tight max-[22rem]:text-xl ${period === last ? 'text-danger' : 'text-ink'}`}
             >
-              {percent(period.errorRatePercent)}
-            </b>
+              {period.errorRatePercent > 0 && period.errorRatePercent < 0.005
+                ? '<0.01%'
+                : percent(period.errorRatePercent)}
+            </strong>
+            <span className="text-xs text-muted">{periodLabel(period.from, period.to)}</span>
           </div>
         ))}
+        <span className="absolute inset-0 m-auto grid size-7 place-items-center rounded-full border border-line bg-white text-muted">
+          <ArrowRight size={15} aria-hidden="true" />
+        </span>
       </div>
       <button
         className="mt-auto flex items-center justify-between border-t border-line pt-4 font-semibold text-link underline-offset-4 hover:underline"

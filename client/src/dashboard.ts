@@ -60,6 +60,7 @@ export const dashboardSchema = z.object({
     z.object({
       status: z.literal('increase'),
       service: serviceName,
+      errorRateRatio: z.number().gt(1).nullish(),
       ...insightSummary,
       ...comparison,
     }),

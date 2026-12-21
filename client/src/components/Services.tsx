@@ -22,6 +22,7 @@ import {
 import { cost, count, dateLabel, errorRateChange, percent, plural } from '../format';
 import { useTableSort } from '../useTableSort';
 
+import { HelpTooltip } from './HelpTooltip';
 import { badge, heading, iconButton, panel, panelHeader, warningBadge } from './ui';
 
 import type { Dashboard, ServiceRow } from '../dashboard';
@@ -77,18 +78,29 @@ const changeColors = {
   unchanged: 'text-body',
 };
 
+const comparisonRule =
+  'The first and last weeks must each have 7 days of valid data and at least one request.';
+
 function ErrorRateChange({ row, threshold }: { row: ServiceRow; threshold: number }) {
   const comparison = row.comparison;
   if (comparison.status !== 'compared') {
     const reasons = {
-      'range-too-short': 'Fewer than 14 days selected',
-      'incomplete-coverage': 'Missing dates in a comparison week',
-      'zero-requests': 'No requests in a comparison week',
+      'range-too-short': `Only ${plural(row.coverage.expectedDays, 'day')} selected. Select at least 14 days to compare two full weeks.`,
+      'incomplete-coverage':
+        'This service is missing data for at least one day in the first or last week.',
+      'zero-requests':
+        'This service received no requests in at least one of the two weeks, so we can’t calculate its error rate for that week.',
     };
     return (
-      <span className={caption} title={reasons[comparison.reason]}>
-        N/A
-      </span>
+      <div className="relative flex text-left lg:justify-end min-[26rem]:max-md:[&_[role=tooltip]]:left-0">
+        <HelpTooltip
+          label={`Why is the error rate change N/A for ${row.service}?`}
+          trigger="N/A"
+          align="right"
+        >
+          {reasons[comparison.reason]} {comparisonRule}
+        </HelpTooltip>
+      </div>
     );
   }
 
@@ -117,6 +129,7 @@ export function Services({ rows, threshold, onSelect }: Props) {
   });
 
   const Direction = descending ? ArrowDown : ArrowUp;
+  const hasUnavailableChange = rows.some((row) => row.comparison.status === 'insufficient-data');
   return (
     <section className={panel} id="services" aria-labelledby="services-title">
       <div className={`${panelHeader} px-card py-4 md:py-5`}>
@@ -222,10 +235,21 @@ export function Services({ rows, threshold, onSelect }: Props) {
           })}
         </tbody>
       </table>
-      <p className={`${caption} border-t border-line px-card py-4`} id="comparison-note">
-        We subtract the error rate for the first 7 days from the rate for the last 7 days. The arrow
-        marks increases of {threshold} percentage points (pp) or more.
-      </p>
+      <div
+        className={`${caption} space-y-1.5 border-t border-line px-card py-4`}
+        id="comparison-note"
+      >
+        <p>
+          We subtract the error rate for the first 7 days from the rate for the last 7 days. The
+          arrow marks increases of {threshold} percentage points (pp) or more.
+        </p>
+        {hasUnavailableChange && (
+          <p>
+            <strong className="font-semibold text-body">Why N/A?</strong> Error rate change requires
+            at least 14 days. {comparisonRule}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
