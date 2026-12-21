@@ -7,14 +7,24 @@ type Props = {
   label: string;
   children: ReactNode;
   trigger?: ReactNode;
-  align?: 'left' | 'right';
+  align?: 'left' | 'right' | 'stretch';
+  triggerClassName?: string;
 };
 
-export function HelpTooltip({ label, children, trigger, align = 'left' }: Props) {
+const placement = {
+  left: 'left-0 w-68 max-w-[calc(100vw-4rem)]',
+  right: 'right-0 w-68 max-w-[calc(100vw-5rem)]',
+  stretch: 'inset-x-0',
+};
+
+export function HelpTooltip({ label, children, trigger, align = 'left', triggerClassName }: Props) {
   const id = useId();
-  const help = useRef<HTMLDivElement>(null);
+  const help = useRef<HTMLSpanElement>(null);
   const [mode, setMode] = useState<'preview' | 'pinned' | null>(null);
   const open = mode !== null;
+  const defaultTrigger = `-my-1 h-8 text-muted hover:text-link focus-visible:text-link ${
+    trigger ? 'gap-1 rounded-md' : 'w-8 rounded-full hover:bg-tint'
+  }`;
 
   useEffect(() => {
     if (!open) return;
@@ -33,7 +43,7 @@ export function HelpTooltip({ label, children, trigger, align = 'left' }: Props)
   }, [open]);
 
   return (
-    <div
+    <span
       ref={help}
       className="flex items-center self-stretch"
       onPointerEnter={(event) => {
@@ -45,9 +55,7 @@ export function HelpTooltip({ label, children, trigger, align = 'left' }: Props)
     >
       <button
         type="button"
-        className={`-my-1 inline-flex h-8 items-center justify-center text-muted hover:text-link focus-visible:text-link motion-safe:transition-colors ${
-          trigger ? 'gap-1 rounded-md' : 'w-8 rounded-full hover:bg-tint'
-        }`}
+        className={`inline-flex items-center justify-center motion-safe:transition-colors ${triggerClassName ?? defaultTrigger}`}
         aria-label={label}
         aria-describedby={open ? id : undefined}
         onFocus={() => setMode('preview')}
@@ -58,20 +66,16 @@ export function HelpTooltip({ label, children, trigger, align = 'left' }: Props)
         <CircleQuestionMark size={16} aria-hidden="true" />
       </button>
       {open && (
-        <div
+        <span
           id={id}
           role="tooltip"
-          className={`absolute top-full z-20 w-68 pt-1.5 ${
-            align === 'right'
-              ? 'right-0 max-w-[calc(100vw-5rem)]'
-              : 'left-0 max-w-[calc(100vw-4rem)]'
-          }`}
+          className={`absolute top-full z-20 pt-1.5 ${placement[align]}`}
         >
-          <p className="rounded-xl bg-ink px-3.5 py-3 text-caption leading-5 text-white shadow-lg">
+          <span className="block rounded-xl bg-ink px-3.5 py-3 text-caption leading-5 text-white shadow-lg">
             {children}
-          </p>
-        </div>
+          </span>
+        </span>
       )}
-    </div>
+    </span>
   );
 }
