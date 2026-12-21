@@ -113,7 +113,10 @@ jobs:
             curl -fsS --retry-connrefused --retry 5 --retry-delay 1 "$base/api/health" | jq -e '.status == "ok"'
             curl -fsS "$base/api/services" | jq -e '.services | length == 8'
             curl -fsS "$base/api/dashboard" | jq -e '.metrics.totalRequests > 0'
+            curl -fsS "$base/api/services?dataset=november" | jq -e '.from == "2026-11-01" and .to == "2026-11-30"'
+            curl -fsS "$base/api/dashboard?dataset=november" | jq -e '.daily | length == 30 and all(.[]; .date | startswith("2026-11-"))'
             test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/service-usage.json")" = 404
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/service-usage-november.json")" = 404
           done
 
           curl -fsS http://127.0.0.1:3001/ | grep -F 'id="root"'
