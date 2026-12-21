@@ -13,12 +13,14 @@ import {
   Fingerprint,
   Globe,
   Image,
+  Package,
   Search,
+  ShoppingCart,
   TriangleAlert,
 } from 'lucide-react';
-import { useState } from 'react';
 
-import { change, cost, count, dateLabel, percent, plural } from '../format';
+import { cost, count, dateLabel, errorRateChange, percent, plural } from '../format';
+import { useTableSort } from '../useTableSort';
 
 import { badge, heading, iconButton, panel, panelHeader, warningBadge } from './ui';
 
@@ -34,6 +36,8 @@ const serviceIcons = new Map<string, LucideIcon>([
   ['media-resize', Image],
   ['web-gateway', Globe],
   ['ledger', BookOpen],
+  ['inventory-api', Package],
+  ['checkout-api', ShoppingCart],
 ]);
 
 const columns = [
@@ -41,7 +45,7 @@ const columns = [
   'Requests',
   'Error rate',
   'Recorded cost',
-  'Rate change',
+  'Error rate change',
   'Coverage',
 ] as const;
 const caption = 'text-caption text-muted';
@@ -60,14 +64,20 @@ function sortValue(row: ServiceRow, column: Column) {
       return row.metrics?.errorRatePercent;
     case 'Recorded cost':
       return row.metrics?.recordedCostUsd;
-    case 'Rate change':
+    case 'Error rate change':
       return row.comparison.status === 'compared' ? row.comparison.changePercentagePoints : null;
     case 'Coverage':
       return row.coverage.observedDays;
   }
 }
 
-function RateChange({ row, threshold }: { row: ServiceRow; threshold: number }) {
+const changeColors = {
+  increase: 'text-danger',
+  decrease: 'text-emerald-700',
+  unchanged: 'text-body',
+};
+
+function ErrorRateChange({ row, threshold }: { row: ServiceRow; threshold: number }) {
   const comparison = row.comparison;
   if (comparison.status !== 'compared') {
     const reasons = {
@@ -82,11 +92,13 @@ function RateChange({ row, threshold }: { row: ServiceRow; threshold: number }) 
     );
   }
 
-  const points = comparison.changePercentagePoints;
+  const { label, direction } = errorRateChange(comparison.changePercentagePoints);
+  const flagged = comparison.changePercentagePoints >= threshold;
+  const style = flagged ? `${badge} bg-rose-50` : 'font-medium';
   return (
-    <span className={points >= threshold ? `${badge} bg-rose-50 text-danger` : undefined}>
-      {points >= threshold && <ArrowUpRight size={14} aria-label="Increase met alert threshold" />}
-      {change(points)}
+    <span className={`${changeColors[direction]} ${style}`}>
+      {flagged && <ArrowUpRight size={14} aria-label="Increase met alert threshold" />}
+      {label}
     </span>
   );
 }
@@ -98,23 +110,11 @@ type Props = {
 };
 
 export function Services({ rows, threshold, onSelect }: Props) {
-  const [column, setColumn] = useState<Column>('Requests');
-  const [descending, setDescending] = useState(true);
-  const sorted = [...rows].sort((a, b) => {
-    const left = sortValue(a, column);
-    const right = sortValue(b, column);
-    if (left == null || right == null) return Number(left == null) - Number(right == null);
-    const difference =
-      typeof left === 'string' && typeof right === 'string'
-        ? left.localeCompare(right)
-        : Number(left) - Number(right);
-    return descending ? -difference : difference;
+  const { column, descending, sorted, sortBy } = useTableSort<ServiceRow, Column>(rows, {
+    initialColumn: 'Requests',
+    ascendingColumn: 'Service',
+    sortValue,
   });
-
-  function sortBy(next: Column) {
-    setDescending(next === column ? !descending : next !== 'Service');
-    setColumn(next);
-  }
 
   const Direction = descending ? ArrowDown : ArrowUp;
   return (
@@ -208,8 +208,8 @@ export function Services({ rows, threshold, onSelect }: Props) {
                 <td data-label="Recorded cost" className={cellStyle}>
                   {cost(metrics?.recordedCostUsd ?? null)}
                 </td>
-                <td data-label="Rate change" className={cellStyle}>
-                  <RateChange row={row} threshold={threshold} />
+                <td data-label="Error rate change" className={cellStyle}>
+                  <ErrorRateChange row={row} threshold={threshold} />
                 </td>
                 <td data-label="Coverage" className={cellStyle}>
                   <span className={partial ? warningBadge : caption}>
@@ -223,8 +223,8 @@ export function Services({ rows, threshold, onSelect }: Props) {
         </tbody>
       </table>
       <p className={`${caption} border-t border-line px-card py-4`} id="comparison-note">
-        Rate change compares the first and last 7 days in percentage points (pp). Increases of{' '}
-        {threshold} pp or more are flagged.
+        We subtract the error rate for the first 7 days from the rate for the last 7 days. The arrow
+        marks increases of {threshold} percentage points (pp) or more.
       </p>
     </section>
   );
