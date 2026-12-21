@@ -32,9 +32,13 @@ type DailyUsage = {
 const windowDays = 7;
 const thresholdPercentagePoints = 0.5;
 
+const serviceName = z.string().trim().toLowerCase();
 const filterSchema = z
   .strictObject({
-    service: z.string().trim().min(1).toLowerCase().optional(),
+    service: z
+      .union([serviceName, z.array(serviceName).min(1)])
+      .transform((names) => new Set(typeof names === 'string' ? [names] : names))
+      .optional(),
     search: z.string().trim().toLowerCase().optional(),
     from: z.iso.date().optional(),
     to: z.iso.date().optional(),
@@ -50,17 +54,23 @@ export function filterUsage(
   { records, coverage }: AnalyticsInput,
   filters: unknown = {},
 ): UsageSelection {
-  const { service, search, from, to } = filterSchema
-    .refine(
-      (query) =>
-        !query.service || coverage.byService.some((item) => item.service === query.service),
-      { path: ['service'], message: 'Unknown service' },
-    )
+  const available = new Set(coverage.byService.map((item) => item.service));
+  const {
+    service: selectedNames,
+    search,
+    from,
+    to,
+  } = filterSchema
+    .refine(({ service }) => !service || [...service].every((name) => available.has(name)), {
+      path: ['service'],
+      message: 'Unknown service',
+    })
     .parse(filters);
 
   // Select services before filtering dates so a missing service-day stays visible.
   const services = coverage.byService.filter(
-    (item) => (!service || item.service === service) && (!search || item.service.includes(search)),
+    ({ service }) =>
+      (!selectedNames || selectedNames.has(service)) && (!search || service.includes(search)),
   );
   const names = new Set(services.map((item) => item.service));
   const inRange = (date: string) => (!from || date >= from) && (!to || date <= to);

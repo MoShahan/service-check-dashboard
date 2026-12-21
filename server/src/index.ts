@@ -12,13 +12,17 @@ const envFile = new URL('../../.env', import.meta.url);
 if (existsSync(envFile)) loadEnvFile(envFile);
 
 const { host, port, clientOrigins, serveClient } = getServerConfig(process.env);
-const usage = await loadUsageData();
-const { diagnostics, coverage } = usage;
-console.info(
-  `Usage data: ${diagnostics.acceptedRows}/${diagnostics.inputRows} rows accepted, ` +
-    `${coverage.observedServiceDays}/${coverage.expectedServiceDays} service-days covered`,
-);
-const app = createApp(usage, clientOrigins);
+const [october, november] = await Promise.all([
+  loadUsageData('october'),
+  loadUsageData('november'),
+]);
+for (const [name, { diagnostics, coverage }] of Object.entries({ october, november })) {
+  console.info(
+    `Usage data (${name}): ${diagnostics.acceptedRows}/${diagnostics.inputRows} rows accepted, ` +
+      `${coverage.observedServiceDays}/${coverage.expectedServiceDays} service-days covered`,
+  );
+}
+const app = createApp(october, clientOrigins, november);
 
 if (serveClient) {
   app.use(express.static(fileURLToPath(new URL('../client/', import.meta.url))));

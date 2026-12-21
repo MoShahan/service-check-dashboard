@@ -135,8 +135,13 @@ export function processUsageData(input: unknown) {
   };
 }
 
-export async function loadUsageData() {
-  const file = new URL('../../service-usage.json', import.meta.url);
+const datasetFiles = {
+  october: 'service-usage.json',
+  november: 'service-usage-november.json',
+} as const;
+
+export async function loadUsageData(dataset: keyof typeof datasetFiles = 'october') {
+  const file = new URL(`../../${datasetFiles[dataset]}`, import.meta.url);
   const text = await readFile(file, 'utf8');
   const input: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
   return processUsageData(input);

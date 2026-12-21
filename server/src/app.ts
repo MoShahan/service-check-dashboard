@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 
 import { getDashboardAnalytics } from './analytics.js';
 
@@ -32,7 +32,7 @@ function handleApiError(error: unknown, request: Request, response: Response, ne
       field: issue.path.join('.') || 'query',
       message:
         issue.code === 'unrecognized_keys'
-          ? 'Supported filters are service, search, from and to'
+          ? 'Supported parameters are dataset, service, search, from and to'
           : issue.message,
     }));
     response.status(400).json({
@@ -47,9 +47,27 @@ function handleApiError(error: unknown, request: Request, response: Response, ne
   });
 }
 
-export function createApp(usage: UsageDataset, clientOrigins: string[] = []) {
+export function createApp(
+  october: UsageDataset,
+  clientOrigins: string[] = [],
+  november?: UsageDataset,
+) {
   const app = express();
-  const source = summarizeSource(usage);
+  const datasets = {
+    october: { usage: october, source: summarizeSource(october) },
+    november: november && { usage: november, source: summarizeSource(november) },
+  };
+  const datasetQuery = z.object({
+    dataset: z
+      .enum(['october', 'november'])
+      .default('october')
+      .transform((name, context) => {
+        const selected = datasets[name];
+        if (selected) return selected;
+        context.addIssue({ code: 'custom', message: 'Dataset unavailable' });
+        return z.NEVER;
+      }),
+  });
 
   app.disable('x-powered-by');
   if (clientOrigins.length) {
@@ -60,13 +78,16 @@ export function createApp(usage: UsageDataset, clientOrigins: string[] = []) {
     response.json({ status: 'ok' });
   });
 
-  app.get('/api/services', (_request, response) => {
-    const { from, to, byService } = usage.coverage;
+  app.get('/api/services', (request, response) => {
+    const { dataset } = datasetQuery.parse(request.query);
+    const { from, to, byService } = dataset.usage.coverage;
     response.json({ services: byService.map(({ service }) => service), from, to });
   });
 
   app.get('/api/dashboard', (request, response) => {
-    const dashboard = getDashboardAnalytics(usage, request.query);
+    const { dataset, ...filters } = request.query;
+    const { dataset: selected } = datasetQuery.parse({ dataset });
+    const dashboard = getDashboardAnalytics(selected.usage, filters);
     let expectedServiceDays = 0;
     let observedServiceDays = 0;
     for (const { coverage } of dashboard.serviceBreakdown) {
@@ -76,7 +97,10 @@ export function createApp(usage: UsageDataset, clientOrigins: string[] = []) {
 
     response.json({
       ...dashboard,
-      quality: { source, selection: { expectedServiceDays, observedServiceDays } },
+      quality: {
+        source: selected.source,
+        selection: { expectedServiceDays, observedServiceDays },
+      },
     });
   });
 
