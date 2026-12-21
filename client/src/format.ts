@@ -15,9 +15,13 @@ export function percentagePoints(value: number) {
   return rounded === '-0.00' ? '0.00' : rounded;
 }
 
-export function change(value: number) {
+export function errorRateChange(value: number) {
   const points = percentagePoints(value);
-  return `${Number(points) > 0 ? '+' : ''}${points} pp`;
+  const rounded = Number(points);
+  return {
+    label: `${rounded > 0 ? '+' : ''}${points} pp`,
+    direction: rounded > 0 ? 'increase' : rounded < 0 ? 'decrease' : 'unchanged',
+  } as const;
 }
 
 export function dateLabel(date: string) {
