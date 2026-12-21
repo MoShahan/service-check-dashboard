@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { resolveApiBaseUrl } from '../api-base';
@@ -7,38 +7,17 @@ import App from '../src/App';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 describe('App', () => {
-  it.each([
-    [undefined, '/api/health'],
-    ['https://api.example.com/api', 'https://api.example.com/api/health'],
-  ])('checks the API at %s and shows a connected state', async (base, expectedUrl) => {
-    vi.stubEnv('VITE_API_BASE_URL', base);
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ status: 'ok' }));
-    vi.stubGlobal('fetch', fetchMock);
-    render(<App />);
-    expect(screen.getByRole('heading', { name: 'Service Usage Dashboard' })).toBeInTheDocument();
-    expect(await screen.findByText('API connected')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(expectedUrl);
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it.each([
-    new Response('<html>Frontend fallback</html>'),
-    Response.json({ status: 'unhealthy' }),
-    Response.json({ status: 'ok' }, { status: 503 }),
-  ])('rejects an invalid health response', async (response) => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
-    render(<App />);
-    expect(await screen.findByText('API unavailable')).toBeInTheDocument();
-  });
-
-  it('reports an unavailable API', async () => {
+  it('reports connection failures in the dashboard with a retry action', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
     render(<App />);
-    expect(await screen.findByText('API unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Service Usage Dashboard' })).toBeInTheDocument();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not reach the API');
+    expect(within(alert).getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(within(screen.getByRole('banner')).queryByRole('status')).not.toBeInTheDocument();
   });
 });
 
