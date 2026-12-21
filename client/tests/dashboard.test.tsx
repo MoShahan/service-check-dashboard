@@ -39,6 +39,7 @@ const dashboard: Dashboard = {
   insight: {
     status: 'increase',
     service: 'search',
+    errorRateRatio: 3.5,
     comparedServices: 1,
     thresholdPercentagePoints: 0.5,
     ...comparison,
@@ -330,9 +331,9 @@ describe('dashboard evidence and recovery', () => {
     expect(summary).toHaveTextContent('0.45%');
     expect(summary).toHaveTextContent('$120.40');
     const insight = screen.getByRole('region', { name: 'Service insight' });
-    expect(insight).toHaveTextContent(
-      'Error rate rose from 0.20% to 0.70% between the first and last week.',
-    );
+    expect(insight).toHaveTextContent('The error rate rose to 3.5× its first-week level.');
+    const rates = within(insight).getByRole('group', { name: 'Weekly error rates' });
+    expect(rates).toHaveTextContent(/First week.*0\.20%.*Last week.*0\.70%/);
     within(insight).getByRole('button', { name: 'View service' }).focus();
     await user.keyboard('{Enter}');
     const title = screen.getByRole('heading', { level: 1 });
@@ -342,6 +343,23 @@ describe('dashboard evidence and recovery', () => {
     await user.click(await screen.findByRole('button', { name: 'Show all services' }));
     expect(title).toHaveAccessibleName('Service Usage Dashboard');
     await screen.findByLabelText('Usage summary');
+  });
+
+  it('shows both weekly rates without a multiplier when the first week had no errors', async () => {
+    renderDashboard(() =>
+      Response.json({
+        ...dashboard,
+        insight: {
+          ...dashboard.insight,
+          first: { ...comparison.first, errorRatePercent: 0 },
+          changePercentagePoints: 0.7,
+          errorRateRatio: null,
+        },
+      }),
+    );
+    const insight = await screen.findByRole('region', { name: 'Service insight' });
+    expect(insight).toHaveTextContent('The error rate rose from 0.00% to 0.70%.');
+    expect(insight).not.toHaveTextContent(/×|Infinity|NaN/);
   });
 
   it('sorts daily totals numerically, keeps gaps last and restores chronological order', async () => {
@@ -420,6 +438,28 @@ describe('dashboard evidence and recovery', () => {
     const table = within(await screen.findByRole('table', { name: /service breakdown/i }));
     expect(table.getByText(label)).toHaveClass(color);
     expect(!!table.queryByLabelText('Increase met alert threshold')).toBe(flagged);
+  });
+
+  it('explains a week without requests on keyboard focus and dismisses the help on Escape', async () => {
+    const user = renderDashboard(() =>
+      Response.json({
+        ...dashboard,
+        insight: empty.insight,
+        serviceBreakdown: dashboard.serviceBreakdown.map((row) => ({
+          ...row,
+          comparison: { status: 'insufficient-data', reason: 'zero-requests' },
+        })),
+      }),
+    );
+    const table = within(await screen.findByRole('table', { name: /service breakdown/i }));
+    table.getByRole('button', { name: 'search' }).focus();
+    await user.tab();
+    const help = table.getByRole('button', { name: /error rate change N\/A for search/ });
+    expect(help).toHaveFocus();
+    expect(help).toHaveAccessibleDescription(/received no requests.*at least one request/);
+    await user.keyboard('{Escape}');
+    expect(help).toHaveFocus();
+    expect(table.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('supports sorting, a daily table with unavailable p95 and expandable quality details', async () => {

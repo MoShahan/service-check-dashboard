@@ -93,6 +93,29 @@ it('switches datasets and keeps November on reset and refresh', async () => {
   expect(screen.getByText(/239 of 240 service-days/)).toBeVisible();
 });
 
+it('explains why missing days prevent a weekly comparison in November', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByRole('table', { name: /service breakdown/i });
+  expect(screen.queryByText('Why N/A?')).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: /November demo/i }));
+  const table = await screen.findByRole('table', { name: /service breakdown/i });
+  expect(screen.getByText('Why N/A?')).toBeVisible();
+  expect(table).toHaveAccessibleDescription(/at least 14 days.*7 days of valid data.*one request/);
+  const help = within(table).getByRole('button', { name: /error rate change N\/A for auth-api/ });
+  await user.hover(help);
+  expect(help).toHaveAccessibleDescription(/missing data for at least one day/);
+  await user.unhover(help);
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  expect(within(table).queryByRole('button', { name: /N\/A for checkout-api/ })).toBeNull();
+
+  selectDay('2026-11-14');
+  const shortRange = await screen.findByRole('button', { name: /N\/A for auth-api/ });
+  await user.pointer({ keys: '[TouchA]', target: shortRange });
+  expect(shortRange).toHaveAccessibleDescription(/Only 1 day selected.*at least 14 days/);
+});
+
 it('explains the original and demo datasets on hover and tap', async () => {
   const user = userEvent.setup();
   render(<App />);
@@ -213,11 +236,10 @@ it('shows the weekly error rates behind the October search alert', async () => {
   render(<App />);
   const insight = await screen.findByRole('region', { name: 'Service insight' });
   expect(within(insight).getByRole('heading', { name: 'search' })).toBeVisible();
-  expect(insight).toHaveTextContent(
-    'Error rate rose from 0.63% to 2.70% between the first and last week.',
-  );
+  expect(insight).toHaveTextContent('The error rate rose to 4.3× its first-week level.');
   const rates = within(insight).getByRole('group', { name: 'Weekly error rates' });
-  expect(rates).toHaveTextContent(/0\.63%.*2\.70%/);
+  expect(rates).toHaveTextContent(/First week.*0\.63%.*Oct 1\s*–\s*7/);
+  expect(rates).toHaveTextContent(/Last week.*2\.70%.*Oct 24\s*–\s*30/);
 });
 
 it('expands the daily table on the page and collapses it without changing the service', async () => {
