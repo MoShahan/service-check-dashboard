@@ -201,7 +201,12 @@ function getInsight(breakdown: ReturnType<typeof getServiceBreakdown>) {
   if (strongest.changePercentagePoints < thresholdPercentagePoints) {
     return { status: 'no-alert', ...summary } as const;
   }
-  return { status: 'increase', ...summary, ...strongest } as const;
+  const { first, last } = strongest;
+  const errorRateRatio =
+    first.totalErrors === 0
+      ? null
+      : (last.totalErrors * first.totalRequests) / (first.totalErrors * last.totalRequests);
+  return { status: 'increase', ...summary, ...strongest, errorRateRatio } as const;
 }
 
 export function getDashboardAnalytics(dataset: AnalyticsInput, filters: unknown = {}) {

@@ -110,6 +110,7 @@ describe('error-rate insight', () => {
       comparedServices: 1,
       thresholdPercentagePoints: 0.5,
       changePercentagePoints: 0.5,
+      errorRateRatio: 3.5,
       first: {
         from: '2026-02-01',
         to: '2026-02-07',
@@ -124,6 +125,27 @@ describe('error-rate insight', () => {
         totalErrors: 7,
         errorRatePercent: 0.7,
       },
+    });
+  });
+
+  it('compares weekly rates when the two weeks have different request volumes', () => {
+    const rows = fortnight('search', 14);
+    rows[13] = usageRow('search', 14, { requests: 1400, errors: 14 });
+    const { insight } = getDashboardAnalytics(processUsageData(rows));
+
+    expect(insight).toMatchObject({ status: 'increase', errorRateRatio: 3.5 });
+  });
+
+  it('reports an increase without a multiplier when the first week had no errors', () => {
+    const rows = fortnight('search', 7);
+    rows[0] = usageRow('search', 1, { requests: 400, errors: 0 });
+    const { insight } = getDashboardAnalytics(processUsageData(rows));
+
+    expect(insight).toMatchObject({
+      status: 'increase',
+      first: { errorRatePercent: 0 },
+      last: { errorRatePercent: 0.7 },
+      errorRateRatio: null,
     });
   });
 
