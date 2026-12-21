@@ -1,5 +1,13 @@
-import { ChartLine, Table2 } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowDown,
+  ArrowDownUp,
+  ArrowUp,
+  ChartLine,
+  ChevronsDown,
+  ChevronsUp,
+  Table2,
+} from 'lucide-react';
+import { useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -11,8 +19,10 @@ import {
   YAxis,
 } from 'recharts';
 
-import { count, dateLabel } from '../format';
+import { count, dateLabel, plural } from '../format';
+import { useTableSort } from '../useTableSort';
 
+import { HelpTooltip } from './HelpTooltip';
 import { heading, panel, panelHeader } from './ui';
 
 import type { DailyUsage } from '../dashboard';
@@ -27,10 +37,15 @@ function DayTooltip({ day }: { day: DailyUsage }) {
     <div className="grid max-w-52 gap-1 rounded-xl bg-ink px-4 py-3 text-caption whitespace-normal text-blue-100 shadow-lg">
       <span>{dateLabel(day.date)}</span>
       <b className="text-sm text-white">
-        {day.requests === null ? 'No requests recorded' : `${count(day.requests)} requests`}
+        {day.requests === null ? 'No data reported' : plural(day.requests, 'request')}
       </b>
       {day.p95Ms !== undefined && <span>p95 {day.p95Ms === null ? 'N/A' : `${day.p95Ms} ms`}</span>}
-      {day.missingServices.length > 0 && <span>Missing {day.missingServices.join(', ')}</span>}
+      {day.missingServices.length > 0 && (
+        <div className="mt-1 border-t border-white/20 pt-1.5">
+          <b className="text-white">{plural(day.missingServices.length, 'missing service')}</b>
+          <p className="wrap-anywhere">{day.missingServices.join(', ')}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -38,17 +53,29 @@ function DayTooltip({ day }: { day: DailyUsage }) {
 function RequestsChart({ days }: { days: DailyUsage[] }) {
   const partial = days.some((day) => day.requests !== null && day.missingServices.length);
   const gaps = days.some((day) => day.requests === null);
+  const hasTraffic = days.some((day) => day.requests !== null && day.requests > 0);
 
   return (
     <>
-      <div className="my-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted md:gap-x-5 md:text-caption">
+      <div className="relative my-3.5 flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-muted md:gap-x-5 md:text-caption">
         <span className="inline-flex items-center gap-2">
           <span className="h-[3px] w-4 rounded bg-brand" /> Requests
         </span>
         {partial && (
-          <span className="inline-flex items-center gap-2">
-            <span className="size-2 rounded-full bg-partial" /> Partial coverage
-          </span>
+          <div className="sm:relative">
+            <HelpTooltip
+              label="What does partial coverage mean?"
+              trigger={
+                <span className="inline-flex items-center gap-2">
+                  <span className="size-2 rounded-full bg-partial" aria-hidden="true" />
+                  Partial coverage
+                </span>
+              }
+            >
+              Only some selected services reported data that day. The yellow dot shows their
+              combined request count.
+            </HelpTooltip>
+          </div>
         )}
         {gaps && (
           <span className="inline-flex items-center gap-2">
@@ -83,7 +110,7 @@ function RequestsChart({ days }: { days: DailyUsage[] }) {
               interval="preserveStartEnd"
             />
             <YAxis
-              domain={[0, 'auto']}
+              domain={[0, hasTraffic ? 'auto' : 1]}
               allowDecimals={false}
               tickCount={5}
               tickFormatter={(value: number) => compact.format(value)}
@@ -139,51 +166,156 @@ function RequestsChart({ days }: { days: DailyUsage[] }) {
   );
 }
 
+const compactDayLimit = 6;
+const dayColumns = ['Date', 'Requests', 'p95 (ms)', 'Missing services'] as const;
+type DayColumn = (typeof dayColumns)[number];
+
+function daySortValue(day: DailyUsage, column: DayColumn) {
+  switch (column) {
+    case 'Date':
+      return day.date;
+    case 'Requests':
+      return day.requests;
+    case 'p95 (ms)':
+      return day.p95Ms;
+    case 'Missing services':
+      return day.missingServices.length;
+  }
+}
+
 function DayTable({ days }: { days: DailyUsage[] }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const { column, descending, sorted, sortBy } = useTableSort<DailyUsage, DayColumn>(days, {
+    initialColumn: 'Date',
+    ascendingColumn: 'Date',
+    sortValue: daySortValue,
+  });
+  const expandable = days.length > compactDayLimit;
+  const scrollable = expandable && !expanded;
   const hasLatency = days.some((day) => day.p95Ms !== undefined);
+  const hasGaps = days.some((day) => day.requests === null);
+  const ToggleIcon = expanded ? ChevronsUp : ChevronsDown;
+  const Direction = descending ? ArrowDown : ArrowUp;
+
+  function showFirstRow() {
+    const area = container.current;
+    if (!area) return;
+    if (scrollable) area.scrollTop = 0;
+    if (expanded && area.getBoundingClientRect().top < 0) {
+      area.scrollIntoView({ block: 'start' });
+    }
+  }
+
   return (
-    <div
-      className="mt-3.5 h-63 overflow-auto"
-      role="region"
-      aria-label="Scrollable daily values"
-      tabIndex={0}
-    >
-      <table
-        className="w-full text-right text-caption whitespace-nowrap text-body tabular-nums [&_td]:p-2 [&_th]:p-2 [&_th]:font-medium [&_tr]:border-y [&_tr]:border-line"
-        aria-label="Daily requests and missing services"
+    <div className="mt-2">
+      {expandable && (
+        <div
+          className={`flex h-10 items-center justify-between bg-white text-caption ${expanded ? 'sticky top-0 z-10' : ''}`}
+        >
+          <span className="text-muted">{plural(days.length, 'day')}</span>
+          <button
+            type="button"
+            className="inline-flex h-full items-center gap-1.5 rounded-md font-semibold text-link underline-offset-4 hover:underline"
+            aria-expanded={expanded}
+            aria-controls="daily-requests-table"
+            onClick={() => {
+              showFirstRow();
+              setExpanded(!expanded);
+            }}
+          >
+            {expanded ? 'Collapse table' : 'View full table'}
+            <ToggleIcon size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <div
+        ref={container}
+        id="daily-requests-table"
+        className={scrollable ? 'max-h-64 overflow-auto' : 'scroll-mt-26'}
+        role={scrollable ? 'region' : undefined}
+        aria-label={scrollable ? 'Scrollable daily values' : undefined}
+        tabIndex={scrollable ? 0 : undefined}
       >
-        <thead className="sticky top-0 bg-slate-50 text-muted">
-          <tr>
-            <th scope="col" className="text-left">
-              Date
-            </th>
-            <th scope="col">Requests</th>
-            {hasLatency && <th scope="col">p95 (ms)</th>}
-            <th scope="col">Missing services</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((day) => (
-            <tr key={day.date} className="hover:bg-slate-50">
-              <th scope="row" className="text-left">
-                {dateLabel(day.date)}
-              </th>
-              <td>{count(day.requests)}</td>
-              {hasLatency && <td>{count(day.p95Ms ?? null)}</td>}
-              <td className="whitespace-normal wrap-anywhere">
-                {day.missingServices.join(', ') || 'None'}
-              </td>
+        <table
+          className="w-full text-right text-xs whitespace-nowrap text-body tabular-nums sm:text-caption [&_tbody_tr>*]:py-2 [&_th]:font-medium [&_tr]:border-y [&_tr]:border-line [&_tr>*]:px-1 sm:[&_tr>*]:px-2"
+          aria-label="Daily requests and missing services"
+          aria-describedby={hasGaps ? 'daily-coverage-note' : undefined}
+        >
+          <thead className={`sticky ${expanded ? 'top-10' : 'top-0'} bg-slate-50 text-muted`}>
+            <tr>
+              {dayColumns.map((item) => {
+                if (item === 'p95 (ms)' && !hasLatency) return null;
+                const Icon = item === column ? Direction : ArrowDownUp;
+                return (
+                  <th
+                    key={item}
+                    scope="col"
+                    className="whitespace-normal first:text-left aria-[sort]:text-link"
+                    aria-sort={
+                      column === item ? (descending ? 'descending' : 'ascending') : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 items-center justify-center gap-1 py-1 text-inherit hover:text-link max-[26rem]:flex-col max-[26rem]:gap-0.5 sm:gap-1.5"
+                      title={
+                        item === 'Missing services'
+                          ? 'Sort by number of missing services'
+                          : undefined
+                      }
+                      onClick={() => {
+                        sortBy(item);
+                        showFirstRow();
+                      }}
+                    >
+                      <span>{item}</span>
+                      <Icon size={13} aria-hidden="true" />
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sorted.map((day) => (
+              <tr key={day.date} className="hover:bg-slate-50">
+                <th scope="row" className="text-left">
+                  {dateLabel(day.date)}
+                </th>
+                <td>{count(day.requests)}</td>
+                {hasLatency && <td>{count(day.p95Ms ?? null)}</td>}
+                <td className="whitespace-normal wrap-anywhere">
+                  {day.missingServices.length ? (
+                    <span className="inline-flex items-center gap-1.5 text-right">
+                      <span>{day.missingServices.join(', ')}</span>{' '}
+                      <span className="min-w-5 rounded-md bg-amber-50 px-1 py-0.5 text-center font-semibold text-caution">
+                        {day.missingServices.length}
+                        <span className="sr-only"> missing</span>
+                      </span>
+                    </span>
+                  ) : (
+                    'None'
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {hasGaps && (
+        <p id="daily-coverage-note" className="mt-2 text-xs text-muted">
+          In Requests, N/A means no data was reported. A zero means services reported no requests.
+        </p>
+      )}
     </div>
   );
 }
 
 export function Traffic({ days }: { days: DailyUsage[] }) {
-  const canChart = typeof ResizeObserver !== 'undefined';
-  const [table, setTable] = useState(!canChart);
+  const canChart =
+    typeof ResizeObserver !== 'undefined' && days.some((day) => day.requests !== null);
+  const [table, setTable] = useState(false);
 
   return (
     <section
@@ -209,7 +341,7 @@ export function Traffic({ days }: { days: DailyUsage[] }) {
           </div>
         )}
       </div>
-      {table ? <DayTable days={days} /> : <RequestsChart days={days} />}
+      {table || !canChart ? <DayTable days={days} /> : <RequestsChart days={days} />}
     </section>
   );
 }
