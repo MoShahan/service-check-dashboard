@@ -204,6 +204,41 @@ it('limits totals, coverage and daily gaps to multiple services and lets users r
   expect(screen.getByRole('columnheader', { name: 'p95 (ms)' })).toBeVisible();
 });
 
+it('lists the selected services from the heading on hover, keyboard focus and tap', async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByLabelText('Usage summary');
+  const names = ['payments-api', 'notifications', 'auth-api', 'search'];
+  await toggleServices(user, ...names);
+  await screen.findByLabelText('Usage summary');
+  const title = screen.getByRole('heading', { level: 1 });
+  const count = within(title).getByRole('button', { name: 'Showing only 4 services' });
+  await user.hover(count);
+  const list = within(screen.getByRole('tooltip'));
+  for (const name of names) expect(list.getByText(name)).toBeVisible();
+  expect(list.queryByText('web-gateway')).not.toBeInTheDocument();
+  expect(title).toHaveAccessibleName('Service Usage Dashboard Showing only 4 services');
+  expect(serviceFilter()).toHaveAttribute('aria-expanded', 'false');
+  await user.unhover(count);
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+  screen.getByRole('button', { name: /Export service breakdown/ }).focus();
+  await user.tab({ shift: true });
+  expect(count).toHaveFocus();
+  expect(count).toHaveAccessibleDescription(/payments-api.*notifications.*auth-api.*search/);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+  await toggleServices(user, 'notifications');
+  const updated = within(title).getByRole('button', { name: 'Showing only 3 services' });
+  await user.pointer({ keys: '[TouchA]', target: updated });
+  const tip = screen.getByRole('tooltip');
+  expect(tip).toHaveTextContent(/payments-api.*auth-api.*search/);
+  expect(tip).not.toHaveTextContent('notifications');
+  await user.pointer({ keys: '[TouchA]', target: title });
+  expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+});
+
 it('exports the service selection and keeps search and dates when clearing it', async () => {
   const user = userEvent.setup();
   render(<App />);
