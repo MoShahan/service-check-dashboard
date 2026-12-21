@@ -4,7 +4,7 @@ import type { ServiceRow } from './dashboard';
 
 export function exportServices(rows: ServiceRow[], from: string, to: string) {
   const header =
-    'Service,From,To,Requests,Errors,Error rate (%),Cost (USD),Change (pp),Observed days,Expected days';
+    'Service,From,To,Requests,Errors,Error rate (%),Cost (USD),Error rate change (pp),Observed days,Expected days';
   const lines = rows.map(({ service, metrics, comparison, coverage }) => {
     // Keep service names literal in spreadsheet applications.
     const name = /^[=+@-]/.test(service) ? `'${service}` : service;
