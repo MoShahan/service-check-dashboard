@@ -2,6 +2,12 @@
 
 A portfolio-focused operations dashboard built with React, Vite, Tailwind CSS, Express and strict TypeScript.
 
+[Getting started](#getting-started) · [Mobile views](#mobile-views) · [Data handling](#data-handling) · [Deployment](#deployment)
+
+![Desktop dashboard showing 44,229,319 requests, a 0.38% error rate, $16,582.97 in recorded cost and a daily traffic chart for eight services](./docs/screenshots/dashboard.png)
+
+_The October overview flags `search` for investigation. Its error rate rose from 0.63% in the first week to 2.70% in the last week._
+
 ## Using the dashboard
 
 The Express API validates the dataset once at startup. The React dashboard uses [server-calculated metrics](./server/src/analytics.ts) to show request volume, error rate and recorded cost for the selected services and dates.
@@ -10,6 +16,16 @@ The Express API validates the dataset once at startup. The React dashboard uses 
 - Combine an exact service, a partial name search and inclusive dates. **Reset** returns to the full dataset range. **Export CSV** downloads the filtered service breakdown.
 - Switch **Daily requests** to **Table** for exact counts, missing services and single-series p95 latency. An amber dot marks a partial daily total. A gap means the day has no observations.
 - Sort the service table by a column heading, or use the sort controls on a phone. Expand **Data quality** for coverage, exclusions and measurement assumptions.
+
+### Mobile views
+
+The overview shows traffic across all eight services. Selecting `search` and switching to **Table** reveals that p95 latency climbed from 713 ms on October 25 to 1,389 ms on October 30.
+
+<p align="center">
+  <img src="./docs/screenshots/mobile-overview.png" width="42%" alt="Mobile overview with service and date filters, three summary cards and a daily requests chart" />
+  &nbsp;&nbsp;
+  <img src="./docs/screenshots/mobile-search.png" width="42%" alt="Mobile search service view for October 25–30 with daily request counts and p95 latency in milliseconds" />
+</p>
 
 ## Getting started
 
@@ -105,6 +121,8 @@ The production build job starts the compiled server twice to exercise the combin
 
 ## Data handling
 
+The [ER diagram](./er-diagram.md) shows how source rows, service-days, usage records and diagnostics relate. The [proposed PostgreSQL schema](./database-schema.md) maps that model to six tables and includes example queries for totals and missing days. The dashboard runs without a database.
+
 Run `npm run data:check` from the repository root to see the diagnostics and coverage report. The server reads `service-usage.json` into memory and never writes to it. Row numbers start at 1 and refer to the original JSON array.
 
 - Validate calendar dates, service and region names, numeric measurements and request counts. Exclude invalid rows with a reason. Errors must be between zero and the number of requests.
@@ -114,6 +132,8 @@ Run `npm run data:check` from the repository root to see the diagnostics and cov
 - Preserve both missing latency values as `null`. Retain the October 9 search cost of −$130.28 as a possible credit and flag it for review.
 
 The current dataset yields **239 accepted rows from 241**. Coverage counts each service once per calendar day across regions. It uses recognizable service names and dates from the input, including rows with invalid measurements, to establish the expected range. The report covers **239 of 240 service-days** across eight services from October 1–30, 2026. Missing observations stay missing.
+
+![Service breakdown for eight services with Data quality expanded to explain the missing October 19 web-gateway observation and the two excluded rows](./docs/screenshots/service-breakdown.png)
 
 ## Dashboard calculations
 
