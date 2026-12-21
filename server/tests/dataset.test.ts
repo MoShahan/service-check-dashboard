@@ -5,6 +5,50 @@ import { loadUsageData } from '../src/data.js';
 
 const usage = await loadUsageData();
 
+it('separates November demo exclusions from accepted observations and regional rows', async () => {
+  const demo = await loadUsageData('november');
+  const { diagnostics, coverage } = demo;
+  expect(coverage).toMatchObject({
+    from: '2026-11-01',
+    to: '2026-11-30',
+    days: 30,
+    expectedServiceDays: 300,
+    observedServiceDays: 235,
+  });
+  expect(coverage.byService).toHaveLength(10);
+  expect(diagnostics).toMatchObject({ inputRows: 289, acceptedRows: 240, excludedRows: 49 });
+  expect(diagnostics.duplicates).toHaveLength(15);
+  expect(diagnostics.invalid).toHaveLength(12);
+  expect(diagnostics.conflicts).toHaveLength(22);
+  expect(diagnostics.conflicts.filter((row) => row.keptRow === null)).toHaveLength(14);
+  expect(diagnostics.negativeCosts).toHaveLength(5);
+  expect(diagnostics.missingLatency).toHaveLength(26);
+  expect(demo.records.every((row) => row.date.startsWith('2026-11-'))).toBe(true);
+  expect(usage.records.every((row) => row.date.startsWith('2026-10-'))).toBe(true);
+});
+
+it('distinguishes November gaps, zero traffic, partial days and a checkout error spike', async () => {
+  const demo = await loadUsageData('november');
+  const { daily, metrics, insight } = getDashboardAnalytics(demo);
+  expect(daily).toHaveLength(30);
+  expect(daily.filter((day) => day.requests === null).map((day) => day.date)).toEqual([
+    '2026-11-12',
+    '2026-11-13',
+  ]);
+  expect(daily[11]?.missingServices).toHaveLength(10);
+  expect(daily[13]).toEqual({ date: '2026-11-14', requests: 0, missingServices: [] });
+  expect(daily[17]).toMatchObject({ date: '2026-11-18', requests: 0 });
+  expect(daily[17]?.missingServices).toHaveLength(8);
+  expect(metrics?.totalErrors).toBeGreaterThan(167_518);
+  expect(insight).toMatchObject({ status: 'increase', service: 'checkout-api' });
+  const outage = getDashboardAnalytics(demo, {
+    service: 'web-gateway',
+    from: '2026-11-19',
+    to: '2026-11-19',
+  });
+  expect(outage.metrics?.errorRatePercent).toBe(100);
+});
+
 it('reconciles the October source rows with accepted records and service coverage', () => {
   const { records, diagnostics, coverage } = usage;
 

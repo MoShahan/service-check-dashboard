@@ -145,6 +145,8 @@ describe('error-rate insight', () => {
       comparedServices: 1,
       changePercentagePoints: 0.5,
     });
+    const selected = getDashboardAnalytics(usage, { service: ['billing', 'payments'] });
+    expect(selected.insight).toMatchObject({ service: 'billing', comparedServices: 1 });
   });
 
   it('allows a gap between windows and reports no alert below the threshold', () => {

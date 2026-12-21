@@ -23,6 +23,39 @@ const usage = processUsageData([
 ]);
 const app = createApp(usage);
 
+describe('dataset selection', () => {
+  const demo = processUsageData([
+    { ...usageRow('demo-only', 1, { requests: 42 }), date: '2026-11-01' },
+  ]);
+  const api = createApp(usage, [], demo);
+
+  it('scopes service options, records, filters and quality to one file per request', async () => {
+    await request(api)
+      .get('/api/services?dataset=november')
+      .expect(200, { services: ['demo-only'], from: '2026-11-01', to: '2026-11-01' });
+    const response = await request(api)
+      .get('/api/dashboard?dataset=november&service=demo-only')
+      .expect(200);
+    expect(response.body).toMatchObject({
+      metrics: { totalRequests: 42 },
+      daily: [{ date: '2026-11-01', requests: 42 }],
+      quality: { source: { inputRows: 1 }, selection: { expectedServiceDays: 1 } },
+    });
+    await request(api).get('/api/dashboard?dataset=november&service=search-api').expect(400);
+    await request(api).get('/api/dashboard?service=demo-only').expect(400);
+    const original = await request(api).get('/api/dashboard').expect(200);
+    const explicit = await request(api).get('/api/dashboard?dataset=october').expect(200);
+    expect(original.body).toEqual(explicit.body);
+    expect(original.body).toMatchObject({ quality: { source: { inputRows: 7 } } });
+  });
+
+  it.each(['services', 'dashboard'])('rejects unknown or repeated datasets on %s', async (path) => {
+    await request(api).get(`/api/${path}?dataset=combined`).expect(400);
+    await request(api).get(`/api/${path}?dataset=october&dataset=november`).expect(400);
+    await request(app).get(`/api/${path}?dataset=november`).expect(400);
+  });
+});
+
 describe('GET /api/services', () => {
   it('lists each normalized service once with the full calendar bounds', async () => {
     await request(app)
@@ -42,6 +75,57 @@ describe('GET /api/services', () => {
 });
 
 describe('GET /api/dashboard', () => {
+  it('keeps multiple missing services, whole-day gaps and reported zeros distinct', async () => {
+    const services = ['billing', 'reports', 'search'];
+    const zero = { requests: 0, p95_ms: null };
+    const dataset = processUsageData([
+      usageRow('search', 1, { requests: 12, errors: 1 }),
+      usageRow('search', 1, { region: 'eu-west-1', requests: 8 }),
+      usageRow('search', 2, zero),
+      // Day 3 is absent. Day 4 has only an invalid measurement.
+      usageRow('billing', 4, { requests: 0, errors: 1 }),
+      ...services.map((service) => usageRow(service, 5, zero)),
+    ]);
+    const api = createApp(dataset);
+    const response = await request(api).get('/api/dashboard').expect(200);
+    const body: unknown = response.body;
+    expect(body).toMatchObject({
+      metrics: { totalRequests: 20, totalErrors: 1, errorRatePercent: 5, recordedCostUsd: 6 },
+      daily: [
+        { date: '2026-02-01', requests: 20, missingServices: ['billing', 'reports'] },
+        { date: '2026-02-02', requests: 0, missingServices: ['billing', 'reports'] },
+        { date: '2026-02-03', requests: null, missingServices: services },
+        { date: '2026-02-04', requests: null, missingServices: services },
+        { date: '2026-02-05', requests: 0, missingServices: [] },
+      ],
+      quality: {
+        source: { invalidRows: 1 },
+        selection: { expectedServiceDays: 15, observedServiceDays: 5 },
+      },
+    });
+
+    const gap = await request(api).get('/api/dashboard?from=2026-02-03&to=2026-02-04').expect(200);
+    expect(gap.body).toMatchObject({
+      metrics: null,
+      daily: [
+        { date: '2026-02-03', requests: null, missingServices: services },
+        { date: '2026-02-04', requests: null, missingServices: services },
+      ],
+      serviceBreakdown: services.map((service) => ({
+        service,
+        metrics: null,
+        coverage: { observedDays: 0, expectedDays: 2, missingDates: ['2026-02-03', '2026-02-04'] },
+      })),
+      quality: { selection: { expectedServiceDays: 6, observedServiceDays: 0 } },
+    });
+
+    const idle = await request(api).get('/api/dashboard?from=2026-02-05&to=2026-02-05').expect(200);
+    expect(idle.body).toMatchObject({
+      metrics: { totalRequests: 0, totalErrors: 0, errorRatePercent: null, recordedCostUsd: 3 },
+      quality: { selection: { expectedServiceDays: 3, observedServiceDays: 3 } },
+    });
+  });
+
   it('reports unfiltered totals and counts missing service-days across the dataset', async () => {
     const response = await request(app).get('/api/dashboard').expect(200);
     const body: unknown = response.body;
@@ -49,6 +133,39 @@ describe('GET /api/dashboard', () => {
     expect(body).toMatchObject({
       metrics: { totalRequests: 2700, totalErrors: 1, recordedCostUsd: 3.1 },
       quality: { selection: { expectedServiceDays: 8, observedServiceDays: 5 } },
+    });
+  });
+
+  it('combines multiple services once each and intersects them with search and dates', async () => {
+    const api = createApp(
+      processUsageData([
+        usageRow('search', 1, { requests: 10, errors: 1 }),
+        usageRow('billing', 1, { requests: 90 }),
+        usageRow('billing', 2, { requests: 0 }),
+        usageRow('billing-admin', 1),
+      ]),
+    );
+    const service = [' Search ', 'billing', 'SEARCH'];
+    const response = await request(api).get('/api/dashboard').query({ service }).expect(200);
+    expect(response.body).toMatchObject({
+      metrics: { totalRequests: 100, totalErrors: 1, errorRatePercent: 1, recordedCostUsd: 3 },
+      daily: [
+        { date: '2026-02-01', requests: 100, missingServices: [] },
+        { date: '2026-02-02', requests: 0, missingServices: ['search'] },
+      ],
+      serviceBreakdown: [{ service: 'billing' }, { service: 'search' }],
+      quality: { selection: { expectedServiceDays: 4, observedServiceDays: 3 } },
+    });
+
+    const narrowed = await request(api)
+      .get('/api/dashboard')
+      .query({ service, search: 'BILL', to: '2026-02-01' })
+      .expect(200);
+    expect(narrowed.body).toMatchObject({
+      metrics: { totalRequests: 90 },
+      daily: [{ date: '2026-02-01', requests: 90, p95Ms: 120, missingServices: [] }],
+      serviceBreakdown: [{ service: 'billing' }],
+      quality: { selection: { expectedServiceDays: 1, observedServiceDays: 1 } },
     });
   });
 
@@ -143,7 +260,8 @@ describe('GET /api/dashboard', () => {
     ['from=2026-02-29', 'from'],
     ['to=tomorrow', 'to'],
     ['from=2026-02-03&to=2026-02-02', 'to'],
-    ['service=billing-api&service=search-api', 'service'],
+    ['service=billing-api&service=unknown', 'service'],
+    ['service=billing-api&service=%20', 'service'],
     ['search=bill&search=api', 'search'],
     ['region=ap-south-1', 'query'],
   ])('identifies the invalid field for %s', async (query, field) => {
