@@ -1,9 +1,10 @@
-import { CalendarX2, CloudOff, Download, RefreshCw, SearchX } from 'lucide-react';
+import { CalendarX2, Check, CloudOff, Download, RefreshCw, SearchX } from 'lucide-react';
 import { useState } from 'react';
 
 import { useApi } from './api';
 import { DatasetSwitch } from './components/DatasetSwitch';
 import { FilterBar } from './components/Filters';
+import { HelpTooltip } from './components/HelpTooltip';
 import { Quality, Services } from './components/Services';
 import { Insight, MetricCards } from './components/Summary';
 import { Traffic } from './components/Traffic';
@@ -68,6 +69,42 @@ type ResultsProps = {
   onSelect: (service: string) => void;
   reset: () => void;
 };
+
+function ServiceSelection({ names, searching }: { names: string[]; searching: boolean }) {
+  const prefix = searching ? 'Selected' : 'Showing only';
+  const condensed = names.length > 2;
+  const summary = condensed ? plural(names.length, 'service') : names.join(' and ');
+  const badge =
+    'max-w-full rounded-lg bg-tint px-3 py-1 text-base font-semibold tracking-tight wrap-anywhere text-link md:text-xl';
+  const label = (
+    <span id="selection-label">
+      <span className="text-sm font-medium tracking-normal text-body md:text-base">{prefix}</span>{' '}
+      {summary}
+    </span>
+  );
+
+  if (!condensed) return <span className={badge}>{label}</span>;
+
+  return (
+    <span className="relative max-w-full">
+      <HelpTooltip
+        label={`${prefix} ${summary}`}
+        trigger={label}
+        triggerClassName={`${badge} min-h-9 gap-2 hover:bg-blue-100 focus-visible:bg-blue-100`}
+        align="stretch"
+      >
+        <span className="grid gap-1.5 text-left font-medium tracking-normal text-wrap">
+          {names.map((name) => (
+            <span key={name} className="flex items-center gap-2 wrap-anywhere">
+              <Check size={14} className="text-blue-300" aria-hidden="true" />
+              {name}
+            </span>
+          ))}
+        </span>
+      </HelpTooltip>
+    </span>
+  );
+}
 
 function SelectionNotice({ missing, reset }: { missing: boolean; reset: () => void }) {
   const Icon = missing ? CalendarX2 : SearchX;
@@ -229,23 +266,14 @@ export default function App() {
             <h1
               className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[clamp(1.25rem,4.95vw,1.6rem)] leading-tight font-[680] tracking-[-0.045em] text-balance md:text-[clamp(1.6rem,2.45vw,2.125rem)]"
               id="page-title"
+              aria-labelledby={showSelection ? 'dashboard-title selection-label' : undefined}
               tabIndex={-1}
               aria-live="polite"
               aria-atomic="true"
             >
-              <span>Service Usage Dashboard</span>
+              <span id="dashboard-title">Service Usage Dashboard</span>
               {showSelection && (
-                <span
-                  className="max-w-full rounded-lg bg-tint px-3 py-1 text-base font-semibold tracking-tight wrap-anywhere text-link md:text-xl"
-                  title={selected.join(', ')}
-                >
-                  <span className="text-sm font-medium tracking-normal text-body md:text-base">
-                    {filters.search.trim() ? 'Selected' : 'Showing only'}
-                  </span>{' '}
-                  {selected.length > 2
-                    ? plural(selected.length, 'service')
-                    : selected.join(' and ')}
-                </span>
+                <ServiceSelection names={selected} searching={!!filters.search.trim()} />
               )}
             </h1>
             <p className="mt-1.5 text-caption text-balance text-muted md:text-[0.9375rem]">
