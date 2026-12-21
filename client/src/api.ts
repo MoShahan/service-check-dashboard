@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { z } from 'zod';
+
+import type { z } from 'zod';
 
 export function apiUrl(path: `/${string}`) {
   return `${import.meta.env.VITE_API_BASE_URL ?? '/api'}${path}`;
 }
-
-export const healthSchema = z.object({ status: z.literal('ok') });
 
 type Result<T> = { data: T; error: null } | { data: null; error: string };
 
