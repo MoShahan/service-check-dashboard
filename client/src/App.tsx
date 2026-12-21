@@ -1,7 +1,8 @@
 import { CalendarX2, CloudOff, Download, RefreshCw, SearchX } from 'lucide-react';
 import { useState } from 'react';
 
-import { healthSchema, useApi } from './api';
+import { useApi } from './api';
+import { DatasetSwitch } from './components/DatasetSwitch';
 import { FilterBar } from './components/Filters';
 import { Quality, Services } from './components/Services';
 import { Insight, MetricCards } from './components/Summary';
@@ -14,11 +15,11 @@ import {
   panel,
   primaryButton,
 } from './components/ui';
-import { dashboardPath, dashboardSchema, defaultFilters, serviceListSchema } from './dashboard';
+import { dashboardSchema, datasetPath, defaultFilters, serviceListSchema } from './dashboard';
 import { exportServices } from './export';
 import { plural } from './format';
 
-import type { Dashboard } from './dashboard';
+import type { Dashboard, Dataset } from './dashboard';
 
 const range = new Intl.DateTimeFormat('en-US', {
   month: 'short',
@@ -30,11 +31,6 @@ const range = new Intl.DateTimeFormat('en-US', {
 const container = 'mx-auto w-[calc(100%-2rem)] max-w-[77rem] md:w-[94%] xl:w-[90.8%]';
 const navLink =
   'grid self-stretch place-items-center text-muted hover:text-link aria-disabled:cursor-default aria-disabled:hover:text-muted';
-const statusColors = {
-  connected: 'bg-emerald-600 ring-emerald-600/10',
-  checking: 'bg-slate-400 ring-slate-400/10',
-  unavailable: 'bg-danger ring-danger/10',
-};
 
 function Loading() {
   return (
@@ -68,56 +64,62 @@ const noticeText = 'max-w-sm text-muted';
 
 type ResultsProps = {
   data: Dashboard;
-  service: string;
+  singleService: boolean;
   onSelect: (service: string) => void;
   reset: () => void;
 };
 
-function Results({ data, service, onSelect, reset }: ResultsProps) {
-  const missing = !data.metrics && data.daily.length > 0;
-  const empty = !data.daily.length;
+function SelectionNotice({ missing, reset }: { missing: boolean; reset: () => void }) {
   const Icon = missing ? CalendarX2 : SearchX;
+  return (
+    <section className={notice}>
+      <Icon className="text-brand" size={30} aria-hidden="true" />
+      <h2 className={heading}>
+        {missing ? 'No observations for these dates' : 'No matching services'}
+      </h2>
+      <p className={noticeText}>
+        {missing
+          ? 'No selected service reported data. Try a wider date range to see recorded traffic.'
+          : 'Try another service name or reset your filters to see all available data.'}
+      </p>
+      <button className={`${primaryButton} mt-2`} onClick={reset}>
+        Reset filters
+      </button>
+    </section>
+  );
+}
+
+function Results({ data, singleService, onSelect, reset }: ResultsProps) {
   return (
     <>
       <p className="sr-only" role="status">
         Showing {plural(data.serviceBreakdown.length, 'service')} over{' '}
         {plural(data.daily.length, 'day')}.
       </p>
-      {missing || empty ? (
-        <section className={notice}>
-          <Icon className="text-brand" size={30} aria-hidden="true" />
-          <h2 className={heading}>
-            {missing ? 'No observations for these dates' : 'No matching services'}
-          </h2>
-          <p className={noticeText}>
-            {missing
-              ? 'These service-days are missing. Select a wider date range to see recorded traffic.'
-              : 'Try another service name or reset your filters to see all available data.'}
-          </p>
-          <button className={`${primaryButton} mt-2`} onClick={reset}>
-            Reset filters
-          </button>
-        </section>
+      {data.daily.length === 0 ? (
+        <SelectionNotice missing={false} reset={reset} />
       ) : (
         <>
-          <MetricCards data={data} />
-          <div className={analysisGrid}>
+          {data.metrics && <MetricCards data={data} />}
+          <div className={`${analysisGrid} lg:has-[[aria-expanded=true]]:items-start`}>
             <Traffic days={data.daily} />
-            <Insight
-              insight={data.insight}
-              days={data.daily.length}
-              selected={!!service}
-              onSelect={onSelect}
-            />
+            {data.metrics ? (
+              <Insight
+                insight={data.insight}
+                days={data.daily.length}
+                selected={singleService}
+                onSelect={onSelect}
+              />
+            ) : (
+              <SelectionNotice missing reset={reset} />
+            )}
           </div>
+          <Services
+            rows={data.serviceBreakdown}
+            threshold={data.insight.thresholdPercentagePoints}
+            onSelect={onSelect}
+          />
         </>
-      )}
-      {!empty && (
-        <Services
-          rows={data.serviceBreakdown}
-          threshold={data.insight.thresholdPercentagePoints}
-          onSelect={onSelect}
-        />
       )}
       <Quality data={data} />
     </>
@@ -125,14 +127,16 @@ function Results({ data, service, onSelect, reset }: ResultsProps) {
 }
 
 export default function App() {
+  const [dataset, setDataset] = useState<Dataset>('october');
   const [filters, setFilters] = useState(defaultFilters);
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((value) => value + 1);
-  const health = useApi('/health', healthSchema, revision);
-  const options = useApi('/services', serviceListSchema, revision);
+  const options = useApi(datasetPath('/services', dataset), serviceListSchema, revision);
   const from = filters.from || options.data?.from;
   const to = filters.to || options.data?.to;
   const bounds = options.data;
+  const selected = filters.services;
+  const showSelection = selected.length > 0 && selected.length !== bounds?.services.length;
   let dateError = '';
   if (from && to && from > to) {
     dateError = 'The end date must be on or after the start date.';
@@ -140,7 +144,7 @@ export default function App() {
     dateError = `Choose dates within ${range.formatRange(new Date(bounds.from), new Date(bounds.to))}.`;
   }
   const result = useApi(
-    dateError ? null : dashboardPath(filters),
+    dateError ? null : datasetPath('/dashboard', dataset, filters),
     dashboardSchema,
     revision,
     filters.search.trim() ? 250 : 0,
@@ -149,10 +153,15 @@ export default function App() {
   const data = bounds && !dateError ? result.data : null;
   const hasServices = !!data?.serviceBreakdown.length;
   const pending = !error && !dateError && !data;
-  const status = health.data ? 'connected' : health.error ? 'unavailable' : 'checking';
+
+  function selectDataset(next: Dataset) {
+    if (next === dataset) return;
+    setFilters(defaultFilters);
+    setDataset(next);
+  }
 
   function selectService(service: string) {
-    setFilters({ ...filters, service, search: '' });
+    setFilters({ ...filters, services: service ? [service] : [], search: '' });
     document.getElementById('page-title')?.focus();
   }
 
@@ -200,18 +209,9 @@ export default function App() {
               Data quality
             </a>
           </nav>
-          <div
-            className="ml-auto flex items-center gap-2 text-xs font-medium text-body md:text-caption"
-            role="status"
-          >
-            <span
-              className={`size-[7px] rounded-full ring-4 ${statusColors[status]}`}
-              aria-hidden="true"
-            />
-            {status === 'checking' ? 'Checking API' : `API ${status}`}
-          </div>
+          <DatasetSwitch dataset={dataset} onChange={selectDataset} />
           <button
-            className={`${iconButton} ml-3 size-9.5 rounded-lg border border-line md:ml-4.5 md:size-8.5`}
+            className={`${iconButton} ml-1 size-9.5 rounded-lg border border-line sm:ml-2 md:size-8.5`}
             aria-label="Refresh dashboard"
             title="Refresh dashboard"
             onClick={refresh}
@@ -225,19 +225,34 @@ export default function App() {
         id="overview"
       >
         <div className="flex items-start justify-between gap-2.5 md:items-center">
-          <div>
+          <div className="min-w-0">
             <h1
-              className="text-[clamp(1.25rem,4.95vw,1.6rem)] leading-tight font-[680] tracking-[-0.045em] text-balance md:text-[clamp(1.6rem,2.45vw,2.125rem)]"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[clamp(1.25rem,4.95vw,1.6rem)] leading-tight font-[680] tracking-[-0.045em] text-balance md:text-[clamp(1.6rem,2.45vw,2.125rem)]"
               id="page-title"
               tabIndex={-1}
+              aria-live="polite"
+              aria-atomic="true"
             >
-              Service Usage Dashboard
+              <span>Service Usage Dashboard</span>
+              {showSelection && (
+                <span
+                  className="max-w-full rounded-lg bg-tint px-3 py-1 text-base font-semibold tracking-tight wrap-anywhere text-link md:text-xl"
+                  title={selected.join(', ')}
+                >
+                  <span className="text-sm font-medium tracking-normal text-body md:text-base">
+                    {filters.search.trim() ? 'Selected' : 'Showing only'}
+                  </span>{' '}
+                  {selected.length > 2
+                    ? plural(selected.length, 'service')
+                    : selected.join(' and ')}
+                </span>
+              )}
             </h1>
             <p className="mt-1.5 text-caption text-balance text-muted md:text-[0.9375rem]">
               Traffic, reliability and cost
               {from && to && !dateError
                 ? ` for ${range.formatRange(new Date(from), new Date(to))}`
-                : ' across your services'}
+                : !showSelection && ' across your services'}
             </p>
           </div>
           <button
@@ -282,7 +297,7 @@ export default function App() {
         {data && bounds && bounds.services.length > 0 && (
           <Results
             data={data}
-            service={filters.service}
+            singleService={selected.length === 1}
             onSelect={selectService}
             reset={() => setFilters(defaultFilters)}
           />
