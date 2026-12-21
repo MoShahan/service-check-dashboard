@@ -6,8 +6,7 @@ Help an operations lead use ten minutes each morning to spot changes in traffic,
 
 - Work from the repository root with Node.js 22.12+ and npm workspaces. Use `npm ci` for a fresh checkout and `npm run dev` to start both workspaces.
 - Read the [skill index](./skills.md) and open the relevant `SKILL.md` files under `.agents/skills/`. Follow the links directly if your editor does not discover skills.
-- Check [README.md](./README.md) and the current code before assuming a planned feature exists. Local copies of `question.md`, `project-plan.md` and `todo.md` are optional, Git-ignored context. Keep them out of commits.
-- When asked to implement selected checklist items, stay within that scope. Mark only verified items complete in the local checklists when present. Keep each line of `todo.md` a single checkbox.
+- Check [README.md](./README.md) and the current code before assuming a feature exists. Keep changes within the requested scope.
 
 ## Project boundaries
 
