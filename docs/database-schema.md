@@ -1,6 +1,6 @@
 # ServiceLens database schema
 
-The dashboard currently reads [service-usage.json](./service-usage.json) into memory. This **proposed PostgreSQL schema** maps the [ER diagram](./er-diagram.md) to six tables for a single dataset. Running the application requires no database setup.
+The dashboard currently reads [service-usage.json](../service-usage.json) into memory. This **proposed PostgreSQL schema** maps the [ER diagram](./er-diagram.md) to six tables for a single dataset. Running the application requires no database setup.
 
 ## Tables and keys
 
@@ -74,7 +74,7 @@ CREATE TABLE dashboard.usage_record (
 
 ### Data-quality findings
 
-The category names match the diagnostic groups in the [data loader](./server/src/data.ts). A row can have several findings and at most one exclusion reason.
+The category names match the diagnostic groups in the [data loader](../server/src/data.ts). A row can have several findings and at most one exclusion reason.
 
 ```sql
 CREATE TABLE dashboard.diagnostic (
@@ -97,10 +97,10 @@ For example, row 91 has category `duplicates` and details `{"duplicateOf": 90}`.
 
 ## Import rules
 
-An importer would reuse the existing [validation and conflict rules](./server/src/data.ts) and write the snapshot in one transaction.
+An importer would reuse the existing [validation and conflict rules](../server/src/data.ts) and write the snapshot in one transaction.
 
 1. Preserve every input element and its one-based position in `source_row`.
-2. Build the [coverage calendar](./server/src/coverage.ts) from recognizable service names and valid dates, including rows with invalid measurements. Insert each normalized name into `service`, then populate `service_day` for every service and every date in the inclusive range.
+2. Build the [coverage calendar](../server/src/coverage.ts) from recognizable service names and valid dates, including rows with invalid measurements. Insert each normalized name into `service`, then populate `service_day` for every service and every date in the inclusive range.
 3. Remove exact copies by comparing all seven validated fields before normalization. For a collision after normalization, keep the sole candidate whose original service spelling already matches the normalized name. If there is no unique match, quarantine the whole group.
 4. Insert each distinct trimmed region into `region`. When inserting accepted records into `usage_record`, retain the source row number from the loader's candidate object.
 5. Save all findings in `diagnostic`. Before committing, confirm that each input row has exactly one outcome, either one accepted record or one exclusion. Warnings can accompany either outcome.
@@ -136,4 +136,4 @@ WHERE NOT EXISTS (
 ORDER BY d.usage_date, d.service;
 ```
 
-For the supplied October dataset, the [regression tests](./server/tests/dataset.test.ts) expect **239 accepted rows from 241 inputs**, **239 of 240 service-days**, **44,229,319 requests**, **167,518 errors**, a **0.38%** displayed error rate and **$16,582.97** in recorded cost. The only missing service-day is `web-gateway` on October 19.
+For the supplied October dataset, the [regression tests](../server/tests/dataset.test.ts) expect **239 accepted rows from 241 inputs**, **239 of 240 service-days**, **44,229,319 requests**, **167,518 errors**, a **0.38%** displayed error rate and **$16,582.97** in recorded cost. The only missing service-day is `web-gateway` on October 19.

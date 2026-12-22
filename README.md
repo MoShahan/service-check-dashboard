@@ -143,7 +143,7 @@ The production build job starts the compiled server twice to exercise the combin
 
 ## Data handling
 
-The [ER diagram](./er-diagram.md) shows how source rows, service-days, usage records and diagnostics relate. The [proposed PostgreSQL schema](./database-schema.md) maps that model to six tables and includes example queries for totals and missing days. The dashboard runs without a database.
+The [ER diagram](./docs/er-diagram.md) shows how source rows, service-days, usage records and diagnostics relate. The [proposed PostgreSQL schema](./docs/database-schema.md) maps that model to six tables and includes example queries for totals and missing days. The dashboard runs without a database.
 
 Run `npm run data:check` for October or `npm run data:check -- november` for the demo. Express validates each file separately at startup and keeps both in memory. Both source files are read-only. Row numbers start at 1 in each file.
 
