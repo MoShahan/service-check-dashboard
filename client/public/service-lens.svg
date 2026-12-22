@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none">
+  <title>ServiceLens</title>
+  <defs>
+    <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="5" y1="0" x2="25" y2="28">
+      <stop stop-color="#48A6FF"/>
+      <stop offset=".55" stop-color="#245BEA"/>
+      <stop offset="1" stop-color="#173ECC"/>
+    </linearGradient>
+    <clipPath id="lens">
+      <circle cx="15.5" cy="15.5" r="15"/>
+    </clipPath>
+  </defs>
+  <path d="M23 23l9 9" stroke="#173ECC" stroke-width="7" stroke-linecap="round"/>
+  <g clip-path="url(#lens)">
+    <path fill="url(#blue)" d="M0 0h31v31H0z"/>
+    <path
+      transform="translate(15.5 15.5) skewX(-12)"
+      d="M18-6.5H-3a3.25 3.25 0 0 0 0 6.5h6a3.25 3.25 0 0 1 0 6.5h-21"
+      stroke="#fff"
+      stroke-width="4"
+    />
+  </g>
+</svg>

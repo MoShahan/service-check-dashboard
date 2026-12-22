@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none">
+  <title>ServiceLens</title>
+  <defs>
+    <clipPath id="lens">
+      <circle cx="7" cy="7" r="7"/>
+    </clipPath>
+  </defs>
+  <path d="M10 10l4.5 4.5" stroke="#245BEA" stroke-width="3" stroke-linecap="round"/>
+  <g clip-path="url(#lens)">
+    <path fill="#245BEA" d="M0 0h14v14H0z"/>
+    <path
+      transform="translate(7 7) skewX(-12)"
+      d="M9-3H-1.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H-9"
+      stroke="#fff"
+      stroke-width="2"
+    />
+  </g>
+</svg>
