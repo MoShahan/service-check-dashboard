@@ -213,11 +213,14 @@ export default function App() {
       <header className="border-b border-line bg-white">
         <div className={`${container} flex min-h-15 items-center md:min-h-16.5`}>
           <a
-            className="inline-flex items-center gap-2 text-xl leading-none font-[750] tracking-tighter md:text-2xl"
+            className="inline-flex shrink-0 items-center gap-[0.33em] text-base leading-none font-[750] tracking-tighter min-[23rem]:text-lg min-[25rem]:text-xl lg:text-2xl"
             href="#overview"
+            aria-label="ServiceLens"
           >
-            <img src="/pulse.svg" alt="" width="36" height="36" className="size-7.5 md:size-9" />
-            Pulse
+            <img src="/service-lens.svg" alt="" width="36" height="36" className="size-[1.5em]" />
+            <span>
+              Service<span className="text-brand">Lens</span>
+            </span>
           </a>
           <nav
             aria-label="Dashboard sections"

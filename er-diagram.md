@@ -1,4 +1,4 @@
-# Service Usage Dashboard ER diagram
+# ServiceLens ER diagram
 
 Each accepted usage record describes **one service in one region on one calendar day**. Express reads [service-usage.json](./service-usage.json) at startup and builds the model in memory. The diagram shows logical relationships. The application uses no database.
 

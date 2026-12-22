@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: service-check-api
+    name: service-lens-api
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build --workspace server

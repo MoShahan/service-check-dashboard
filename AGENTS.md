@@ -1,4 +1,4 @@
-# Service Usage Dashboard
+# ServiceLens
 
 Help an operations lead use ten minutes each morning to spot changes in traffic, reliability and cost across eight services. Make it easy to see which service deserves attention and what evidence supports that decision.
 

@@ -26,13 +26,13 @@ export function DatasetSwitch({ dataset, onChange }: Props) {
             type="button"
             aria-label={label}
             aria-pressed={dataset === id}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-body hover:text-link aria-pressed:bg-white aria-pressed:text-link aria-pressed:shadow-sm motion-safe:transition-colors sm:px-3 sm:text-caption"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-body hover:text-link aria-pressed:bg-white aria-pressed:text-link aria-pressed:shadow-sm motion-safe:transition-colors min-[25rem]:px-2 sm:text-caption min-[32rem]:px-3"
             onClick={() => onChange(id)}
           >
             <span className="sm:hidden md:max-lg:inline">{month.slice(0, 3)}</span>
             <span className="hidden sm:inline md:max-lg:hidden">{month}</span>
             {id === 'november' && (
-              <span className="rounded bg-tint px-1 py-0.5 text-[0.625rem] font-semibold text-link">
+              <span className="rounded bg-tint px-1 py-0.5 text-[0.625rem] font-semibold text-link max-[22rem]:hidden">
                 Demo
               </span>
             )}

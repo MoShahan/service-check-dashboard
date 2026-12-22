@@ -1,6 +1,8 @@
-# Service Usage Dashboard
+# ServiceLens
 
-A portfolio-focused operations dashboard built with React, Vite, Tailwind CSS, Express and strict TypeScript.
+**Service analytics, simplified.**
+
+ServiceLens is an interactive dashboard for monitoring service traffic, reliability, costs and data quality. It uses React, Vite, Tailwind CSS, Express and strict TypeScript.
 
 [Getting started](#getting-started) · [November demo](#november-demo) · [Mobile views](#mobile-views) · [Data handling](#data-handling) · [Deployment](#deployment)
 
@@ -46,7 +48,7 @@ The October overview shows traffic across all eight services. Selecting `search`
 
 ## Getting started
 
-Use Node.js 22.12 or newer and npm.
+Use Node.js 22.12 or newer and npm. From a fresh checkout of [ServiceLens](https://github.com/MoShahan/service-lens), run the following commands.
 
 ```sh
 npm ci
@@ -95,7 +97,7 @@ Replace the example URLs with the domains assigned to your services. Keep these 
 ### 1. Deploy the API on Render
 
 1. Choose the project name or custom domain you intend to use for the Vercel site.
-2. In Render, create a [Blueprint](https://render.com/docs/blueprint-spec) from the repository. [render.yaml](./render.yaml) defines a free Node web service called `service-check-api`.
+2. In Render, create a [Blueprint](https://render.com/docs/blueprint-spec) from the repository. [render.yaml](./render.yaml) defines a free Node web service called `service-lens-api`.
 3. When prompted for `CLIENT_ORIGIN`, enter the expected Vercel HTTPS origin, with no path. Render supplies `PORT`. The service listens on `0.0.0.0` and serves only the API.
 4. Copy the assigned Render URL. Verify that `https://your-api.onrender.com/api/health` returns `{"status":"ok"}`.
 

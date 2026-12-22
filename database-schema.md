@@ -1,4 +1,4 @@
-# Service Usage Dashboard database schema
+# ServiceLens database schema
 
 The dashboard currently reads [service-usage.json](./service-usage.json) into memory. This **proposed PostgreSQL schema** maps the [ER diagram](./er-diagram.md) to six tables for a single dataset. Running the application requires no database setup.
 

@@ -13,6 +13,7 @@ describe('App', () => {
   it('reports connection failures in the dashboard with a retry action', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
     render(<App />);
+    expect(screen.getByRole('link', { name: 'ServiceLens' })).toHaveAttribute('href', '#overview');
     expect(screen.getByRole('heading', { name: 'Service Usage Dashboard' })).toBeInTheDocument();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not reach the API');

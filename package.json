@@ -1,5 +1,6 @@
 {
-  "name": "service-usage-dashboard",
+  "name": "service-lens",
+  "description": "ServiceLens is an interactive dashboard for monitoring service traffic, reliability, costs and data quality.",
   "version": "1.0.0",
   "private": true,
   "type": "module",
