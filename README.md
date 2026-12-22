@@ -4,6 +4,8 @@
 
 ServiceLens is an interactive dashboard for monitoring service traffic, reliability, costs and data quality. It uses React, Vite, Tailwind CSS, Express and strict TypeScript.
 
+**[Open the live dashboard](https://service-lens-web.vercel.app/)** · [Check API health](https://service-lens-api.onrender.com/api/health)
+
 [Getting started](#getting-started) · [November demo](#november-demo) · [Mobile views](#mobile-views) · [Data handling](#data-handling) · [Deployment](#deployment)
 
 ![Desktop dashboard showing 44,229,319 requests, a 0.38% error rate, $16,582.97 in recorded cost and a daily traffic chart for eight services](./docs/screenshots/dashboard.png)
@@ -67,9 +69,9 @@ Open http://127.0.0.1:3001 or the port you configured.
 
 ## API
 
-- `GET /api/health` returns `{"status":"ok"}`.
-- `GET /api/services` returns the full list of normalized service names in `services` and the dataset bounds in `from` and `to`.
-- `GET /api/dashboard` returns `metrics`, `daily`, `serviceBreakdown`, `insight` and `quality`. The counts under `quality.source` describe the entire file. The observed and expected service-days under `quality.selection` reflect the filters.
+- [`GET /api/health`](https://service-lens-api.onrender.com/api/health) returns `{"status":"ok"}`.
+- [`GET /api/services`](https://service-lens-api.onrender.com/api/services) returns the full list of normalized service names in `services` and the dataset bounds in `from` and `to`.
+- [`GET /api/dashboard`](https://service-lens-api.onrender.com/api/dashboard) returns `metrics`, `daily`, `serviceBreakdown`, `insight` and `quality`. The counts under `quality.source` describe the entire file. The observed and expected service-days under `quality.selection` reflect the filters.
 
 Both `/api/services` and `/api/dashboard` accept `dataset=october` (the default) or `dataset=november`. Each request selects one file independently. For example, [view November 12–14 locally](http://127.0.0.1:3001/api/dashboard?dataset=november&from=2026-11-12&to=2026-11-14) to compare missing days with zero traffic.
 
@@ -87,19 +89,19 @@ Errors use an `error` object with a stable `code` and a readable `message`. Inva
 
 Deployment uses two services from the same repository. Keep the **root directory** set to the repository root on both platforms. This gives each build access to the npm workspaces and `package-lock.json`.
 
-| Host   | What it runs                         | Required environment variable                         |
-| ------ | ------------------------------------ | ----------------------------------------------------- |
-| Vercel | React static site from `dist/client` | `VITE_API_BASE_URL=https://your-api.onrender.com/api` |
-| Render | Express API from `dist/server`       | `CLIENT_ORIGIN=https://your-dashboard.vercel.app`     |
+| Host   | What it runs                         | Production environment variable                               |
+| ------ | ------------------------------------ | ------------------------------------------------------------- |
+| Vercel | React static site from `dist/client` | `VITE_API_BASE_URL=https://service-lens-api.onrender.com/api` |
+| Render | Express API from `dist/server`       | `CLIENT_ORIGIN=https://service-lens-web.vercel.app`           |
 
-Replace the example URLs with the domains assigned to your services. Keep these settings on the hosts so `npm run dev` continues to use the local API.
+If you deploy your own copy, replace these URLs with the domains assigned to your services. Keep these settings on the hosts so `npm run dev` continues to use the local API.
 
 ### 1. Deploy the API on Render
 
 1. Choose the project name or custom domain you intend to use for the Vercel site.
 2. In Render, create a [Blueprint](https://render.com/docs/blueprint-spec) from the repository. [render.yaml](./render.yaml) defines a free Node web service called `service-lens-api`.
 3. When prompted for `CLIENT_ORIGIN`, enter the expected Vercel HTTPS origin, with no path. Render supplies `PORT`. The service listens on `0.0.0.0` and serves only the API.
-4. Copy the assigned Render URL. Verify that `https://your-api.onrender.com/api/health` returns `{"status":"ok"}`.
+4. Open `/api/health` on your Render domain and verify that it returns `{"status":"ok"}`.
 
 The Blueprint builds with `npm ci --include=dev && npm run build --workspace server` and starts with `npm run serve`. The [free instance can sleep when idle](https://render.com/docs/free), so the first request may take about a minute.
 
